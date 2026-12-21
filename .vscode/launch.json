@@ -1,0 +1,13 @@
+﻿{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SMCTI APP (with local .env)",
+      "request": "launch",
+      "type": "dart",
+      "program": "${workspaceFolder}/APP/lib/main.dart",
+      "cwd": "${workspaceFolder}/APP",
+      "toolArgs": ["--dart-define-from-file=.env"]
+    }
+  ]
+}
