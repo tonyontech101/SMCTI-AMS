@@ -1,0 +1,182 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../backend/models/student.dart';
+import '../../../backend/services/app_api.dart';
+
+class FeedbackScreen extends StatefulWidget {
+  final Student student;
+  const FeedbackScreen({super.key, required this.student});
+
+  @override
+  State<FeedbackScreen> createState() => _FeedbackScreenState();
+}
+
+class _FeedbackScreenState extends State<FeedbackScreen> {
+  final _messageController = TextEditingController();
+  late Future<List<Map<String, dynamic>>> _eventsFuture;
+
+  int? _selectedEventId;
+  String _type = 'feedback';
+  int _rating = 5;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _eventsFuture = AppApi.instance.getActiveEvents();
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final message = _messageController.text.trim();
+    if (_selectedEventId == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please select an event.')));
+      return;
+    }
+    if (message.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your message.')),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      await AppApi.instance.submitFeedback(
+        eventId: _selectedEventId!,
+        studentId: widget.student.id,
+        type: _type,
+        message: message,
+        rating: _type == 'feedback' ? _rating : null,
+      );
+
+      if (!mounted) return;
+      _messageController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _type == 'report' ? 'Report submitted.' : 'Feedback submitted.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Submit failed: $e')));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Feedback / Report')),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _eventsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Error: ${snapshot.error}'),
+              ),
+            );
+          }
+
+          final events = snapshot.data ?? const <Map<String, dynamic>>[];
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: _selectedEventId,
+                decoration: const InputDecoration(
+                  labelText: 'Event',
+                  border: OutlineInputBorder(),
+                ),
+                items: events
+                    .map(
+                      (e) => DropdownMenuItem<int>(
+                        value: e['id'] as int,
+                        child: Text(e['title']?.toString() ?? 'Event'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => _selectedEventId = v),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'feedback',
+                    label: Text('Feedback'),
+                    icon: Icon(Icons.thumb_up_alt_outlined),
+                  ),
+                  ButtonSegment(
+                    value: 'report',
+                    label: Text('Report'),
+                    icon: Icon(Icons.report_outlined),
+                  ),
+                ],
+                selected: {_type},
+                onSelectionChanged: (s) => setState(() => _type = s.first),
+              ),
+              const SizedBox(height: 12),
+              if (_type == 'feedback')
+                DropdownButtonFormField<int>(
+                  initialValue: _rating,
+                  decoration: const InputDecoration(
+                    labelText: 'Rating',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [1, 2, 3, 4, 5]
+                      .map(
+                        (r) => DropdownMenuItem<int>(
+                          value: r,
+                          child: Text('$r / 5'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setState(() => _rating = v ?? 5),
+                ),
+              if (_type == 'feedback') const SizedBox(height: 12),
+              TextField(
+                controller: _messageController,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: _type == 'report'
+                      ? 'Report details'
+                      : 'Your feedback',
+                  border: const OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _submitting ? null : _submit,
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send),
+                label: Text(_submitting ? 'Submitting...' : 'Submit'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

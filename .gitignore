@@ -1,0 +1,46 @@
+﻿# Flutter / Dart local artifacts
+APP/build/
+APP/.dart_tool/
+APP/.flutter-plugins-dependencies
+APP/.pub/
+APP/coverage/
+
+# PlatformIO local artifacts and IDE state
+APP/RFID_Scanner/.pio/
+APP/RFID_Scanner/.vscode/
+APP/RFID_Scanner/diagram.json
+APP/RFID_Scanner/wokwi.toml
+
+# Local secrets/configuration
+APP/env.json
+APP/.env
+APP/.env.*
+!APP/.env.example
+APP/RFID_Scanner/include/SupabaseConfig.h
+WEB/backend/.env
+WEB/backend/.env.*
+!WEB/backend/.env.example
+
+# IDE
+APP/.idea/
+APP/.vscode/
+!APP/.vscode/
+APP/.vscode/*
+!APP/.vscode/launch.json
+WEB/.idea/
+WEB/.vscode/
+*.iml
+
+# Node and Supabase CLI local state
+**/node_modules/
+WEB/backend/supabase/.temp/
+
+# Local logs
+*.log
+
+# Ephemeral plugin symlinks
+APP/**/ephemeral/
+
+
+
+
