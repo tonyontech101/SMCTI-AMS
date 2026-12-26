@@ -26,7 +26,7 @@ const DELAY = 250
 const PAINT_MS = 2400
 
 // The brush is never drawn: only the paint it leaves, at one eased pace along all the legs.
-function paintLogo(svg: SVGSVGElement) {
+function paintLogo(svg: SVGSVGElement, duration: number, delay: number) {
   const strokes = [...svg.querySelectorAll<SVGPathElement>('.stroke')]
   const lengths = LEGS.map((_, leg) => strokes.find((s) => s.dataset.leg === String(leg))!.getTotalLength())
   const starts = lengths.map((_, leg) => lengths.slice(0, leg).reduce((a, b) => a + b, 0))
@@ -43,18 +43,18 @@ function paintLogo(svg: SVGSVGElement) {
       // fully hidden until the brush gets there, so the round tip does not show early
       return { offset: t, strokeDashoffset: done ? length - done : length + 1, opacity: done ? 1 : 0 }
     })
-    return path.animate(frames, { duration: PAINT_MS, delay: DELAY, fill: 'both' })
+    return path.animate(frames, { duration, delay, fill: 'both' })
   })
   return () => animations.forEach((a) => a.cancel())
 }
 
 // `paint` paints the mark as an unseen brush would write it.
-export default function Logo({ paint = false }: { paint?: boolean }) {
+export default function Logo({ paint = false, ms = PAINT_MS, delay = DELAY }: { paint?: boolean; ms?: number; delay?: number }) {
   const svg = useRef<SVGSVGElement>(null)
   useLayoutEffect(() => {
     if (!paint || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    return paintLogo(svg.current!)
-  }, [paint])
+    return paintLogo(svg.current!, ms, delay)
+  }, [paint, ms, delay])
 
   return (
     <svg ref={svg} className="logo" viewBox="110 70 1610 780" aria-hidden="true" fill="currentColor">

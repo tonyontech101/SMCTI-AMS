@@ -38,3 +38,27 @@ Set the same random key in local ignored `APP/RFID_Scanner/include/SupabaseConfi
 The migration protects raw scan rows with RLS and gives the app demo-only policies for the three fictional seeded students, active events, attendance summaries, and feedback inserts. The demo policy permits these sample PINs to be read by a public client, so do not add real students under this policy. Replace the legacy last-name login and policies with authenticated per-student access before using real data or publishing a live service.
 
 
+
+## Announcements
+
+Table `announcements` (migration `20261226000100_announcements.sql`). The console inserts rows; the app reads rows whose `publish_at` has passed. This is an in-app list, not a push notification.
+
+To turn it on:
+
+1. Run the migration in the Supabase SQL Editor.
+2. In Authentication, add a user for the office, then give it the admin role (put the real email in):
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'
+where email = 'office@example.com';
+```
+
+3. Put the project values in `WEB/admin/.env.local` (never the service role key), then restart the dev server:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+```
+
+4. Put the same two values in `APP/.env` as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then sign in to the console again with the office account.

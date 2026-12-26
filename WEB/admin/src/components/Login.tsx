@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type K
 import DotField from './DotField'
 import Lanyard from './Lanyard'
 import Logo from './Logo'
+import { DEMO } from '../demoAccount'
+import { adminSignIn, connected } from '../supabase'
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -16,11 +18,13 @@ const at = (i: number) => ({ '--i': i }) as CSSProperties
 
 type Errors = { email?: string; password?: string }
 
-export default function Login({ active, entrance, onHome }: { active: boolean; entrance: boolean; onHome: () => void }) {
+export default function Login({ active, entrance, onHome, onSignIn }: { active: boolean; entrance: boolean; onHome: () => void; onSignIn: () => void }) {
+  const [stroke, setStroke] = useState(0)
   const [show, setShow] = useState(false)
   const [caps, setCaps] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
   const email = useRef<HTMLInputElement>(null)
   const password = useRef<HTMLInputElement>(null)
 
@@ -28,7 +32,7 @@ export default function Login({ active, entrance, onHome }: { active: boolean; e
     if (active) email.current?.focus()
   }, [active])
 
-  function signIn(e: FormEvent) {
+  async function signIn(e: FormEvent) {
     e.preventDefault()
     const next: Errors = {}
     if (email.current!.validity.valueMissing) next.email = 'Enter your school email.'
@@ -38,8 +42,20 @@ export default function Login({ active, entrance, onHome }: { active: boolean; e
     setMessage('')
     if (next.email) return email.current!.focus()
     if (next.password) return password.current!.focus()
-    // No admin accounts exist yet (needs Supabase Auth and an admin role). Never let anyone through.
-    setMessage('Sign-in is not connected yet. Nothing was sent.')
+    // A Supabase admin account signs in for real and may send announcements. The temporary
+    // account only opens the console, and only in development.
+    const mail = email.current!.value.trim().toLowerCase()
+    const secret = password.current!.value
+    setBusy(true)
+    const refused = await adminSignIn(mail, secret)
+    setBusy(false)
+    if (!refused) return onSignIn()
+    if (process.env.NODE_ENV === 'development' && mail === DEMO.email && secret === DEMO.password) return onSignIn()
+    setMessage(
+      connected ? refused
+      : process.env.NODE_ENV === 'development' ? 'That email and password do not match the temporary account.'
+      : 'Sign-in is not connected yet. Nothing was sent.',
+    )
   }
 
   const clear = (field: keyof Errors) => () => setErrors((x) => ({ ...x, [field]: undefined }))
@@ -145,8 +161,29 @@ export default function Login({ active, entrance, onHome }: { active: boolean; e
               </button>
             </div>
 
-            <button className="primary rise" style={at(5)}>
-              Sign in
+            <button
+              className="primary rise"
+              disabled={busy}
+              aria-busy={busy}
+              style={at(5)}
+              onPointerMove={(e) => {
+                // Fractions, not pixels: the card is CSS-zoomed.
+                const r = e.currentTarget.getBoundingClientRect()
+                e.currentTarget.style.setProperty('--x', `${((e.clientX - r.left) / r.width) * 100}%`)
+              }}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setStroke((n) => n + 1)}
+              onFocus={(e) => e.currentTarget.matches(':focus-visible') && setStroke((n) => n + 1)}
+            >
+              <span className="brush" aria-hidden="true">
+                {/* the intro's brush painting, replayed on each hover */}
+                <Logo key={stroke} paint={stroke > 0} ms={1200} delay={0} />
+              </span>
+              <span className="label">
+                {busy ? 'Signing in…' : 'Sign in'}
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h15M13 6l6 6-6 6" />
+                </svg>
+              </span>
             </button>
             <div role="status">{message && <p className="notice">{message}</p>}</div>
 

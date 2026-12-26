@@ -52,9 +52,9 @@ export default function Lanyard() {
       <path d="M77 116H123M76 166H124" stroke="#555a6b" strokeWidth="1.5" />
 
       {/* strap tab with the MRN mark, down into the card slot */}
-      <rect x="78" y="170" width="44" height="57" rx="3" fill="#1426f2" />
-      <rect x="78" y="170" width="44" height="57" rx="3" fill="url(#weave)" />
-      <path d="M82 173v51M118 173v51" stroke="#fff" strokeOpacity="0.45" strokeDasharray="3 2" />
+      <rect x="78" y="170" width="44" height="72" rx="3" fill="#1426f2" />
+      <rect x="78" y="170" width="44" height="72" rx="3" fill="url(#weave)" />
+      <path d="M82 173v66M118 173v66" stroke="#fff" strokeOpacity="0.45" strokeDasharray="3 2" />
       <svg x="83" y="191" width="34" height="19" color="#fff">
         <Logo />
       </svg>
