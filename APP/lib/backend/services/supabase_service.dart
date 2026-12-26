@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/announcement.dart';
 import '../models/student.dart';
 import 'student_portal_api.dart';
 
@@ -99,6 +101,25 @@ class SupabaseService implements StudentPortalApi {
         .order('event_date', ascending: false);
 
     return List<Map<String, dynamic>>.from(data);
+  }
+
+  @override
+  Future<List<Announcement>> getAnnouncements({String? programCode}) async {
+    var query = _client
+        .from('announcements')
+        .select('type, title, message, event_title, publish_at')
+        .inFilter('audience', ['all', ?programCode]);
+
+    // Scheduled rows stay hidden until due: the database's read rule does that.
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+    if (platform != null) query = query.contains('platforms', [platform]);
+
+    final data = await query.order('publish_at', ascending: false).limit(10);
+    return data.map(Announcement.fromMap).toList();
   }
 
   @override

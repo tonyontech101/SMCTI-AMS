@@ -23,6 +23,7 @@ SMCTI-AMS/
 │   │   └── main.dart            bootstrap and config validation
 │   └── RFID_Scanner/            ESP32 firmware / PlatformIO
 └── WEB/                         browser admin and shared backend
+    ├── admin/                   Next.js + React + TypeScript admin console
     ├── backend/
     │   ├── API.md               shared client/device contract
     │   └── supabase/
