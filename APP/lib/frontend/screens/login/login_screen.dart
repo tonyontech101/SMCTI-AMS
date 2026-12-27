@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../backend/models/student.dart';
 import '../../../backend/services/app_api.dart';
 import '../dashboard/dashboard_screen.dart';
+import 'marian_banner.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
+  bool _enterPassword = false;
   bool _loading = false;
   bool _obscurePassword = true;
   String? _error;
@@ -65,168 +67,240 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _continue() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_enterPassword) {
+      _login();
+    } else {
+      setState(() {
+        _enterPassword = true;
+        _error = null;
+      });
+    }
+  }
+
+  void _showAccountHelp() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Student account help'),
+        content: const Text(
+          'Use the student ID issued by the school and your last name in capital letters. '
+          'If you have not received a student ID, contact the school registrar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    const navy = Color(0xFF11214A);
+    const blue = Color(0xFF173DD1);
+    const muted = Color(0xFF637392);
+    const borderColor = Color(0xFFDDE5F8);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(15),
+      borderSide: const BorderSide(color: borderColor),
+    );
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FB),
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          borderRadius: BorderRadius.circular(24),
+                    Row(
+                      children: [
+                        Image.asset(
+                          'assets/school_seal.png',
+                          width: 48,
+                          height: 48,
                         ),
-                        child: const Icon(
-                          Icons.how_to_reg_rounded,
-                          size: 42,
-                          color: Colors.white,
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'St. Mary\u2019s College\nof Tagum, Inc.',
+                            style: TextStyle(
+                              color: navy,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              height: 1.25,
+                            ),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 32),
+                    const MarianBanner(),
+                    const SizedBox(height: 28),
+                    const Text(
+                      'Welcome, Marian.',
+                      style: TextStyle(
+                        color: navy,
+                        fontSize: 30,
+                        letterSpacing: -1.2,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 7),
+                    const Text(
+                      'Your school life, connected in one place.',
+                      style: TextStyle(color: muted, fontSize: 15),
+                    ),
+                    const SizedBox(height: 32),
                     Text(
-                      'Welcome back',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF172B4D),
-                          ),
+                      _enterPassword ? 'Last name password' : 'Student ID',
+                      style: const TextStyle(
+                        color: navy,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      key: ValueKey(_enterPassword),
+                      controller: _enterPassword
+                          ? _passwordController
+                          : _studentNoController,
+                      enabled: !_loading,
+                      autofocus: _enterPassword,
+                      obscureText: _enterPassword && _obscurePassword,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: [
+                        _enterPassword
+                            ? AutofillHints.password
+                            : AutofillHints.username,
+                      ],
+                      onFieldSubmitted: (_) => _continue(),
+                      decoration: InputDecoration(
+                        hintText: _enterPassword
+                            ? 'Enter your last name'
+                            : 'Enter your student ID',
+                        hintStyle: const TextStyle(color: muted),
+                        filled: true,
+                        fillColor: const Color(0xFFF7F9FD),
+                        prefixIcon: Icon(
+                          _enterPassword ? Icons.lock : Icons.badge,
+                          color: blue,
+                          size: 20,
+                        ),
+                        suffixIcon: _enterPassword
+                            ? IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              )
+                            : null,
+                        border: border,
+                        enabledBorder: border,
+                        focusedBorder: border.copyWith(
+                          borderSide: const BorderSide(color: blue, width: 1.5),
+                        ),
+                      ),
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? (_enterPassword
+                                ? 'Enter your last name.'
+                                : 'Enter your student ID.')
+                          : null,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Sign in to your SMCTI event attendance account.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge
-                          ?.copyWith(color: const Color(0xFF62718A)),
+                      _enterPassword
+                          ? 'Use your last name in capital letters.'
+                          : 'Use the student ID issued by your school.',
+                      style: const TextStyle(color: muted, fontSize: 12),
                     ),
-                    const SizedBox(height: 28),
-                    Card(
-                      elevation: 0,
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        side: const BorderSide(color: Color(0xFFE3E9F2)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(22),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Student sign in',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 20),
-                            TextFormField(
-                              controller: _studentNoController,
-                              textCapitalization: TextCapitalization.characters,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.username],
-                              decoration: const InputDecoration(
-                                labelText: 'Student ID',
-                                hintText: 'e.g. C240901',
-                                prefixIcon: Icon(Icons.badge_outlined),
-                                border: OutlineInputBorder(),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter your Student ID.'
-                                  : null,
-                            ),
-                            const SizedBox(height: 14),
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              textCapitalization: TextCapitalization.characters,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.password],
-                              onFieldSubmitted: (_) =>
-                                  _loading ? null : _login(),
-                              decoration: InputDecoration(
-                                labelText: 'Last name password',
-                                hintText: 'Enter your last name',
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                  onPressed: () => setState(
-                                    () => _obscurePassword = !_obscurePassword,
-                                  ),
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
-                                  tooltip: _obscurePassword
-                                      ? 'Show password'
-                                      : 'Hide password',
-                                ),
-                              ),
-                              validator: (value) =>
-                                  value == null || value.trim().isEmpty
-                                  ? 'Enter your last name password.'
-                                  : null,
-                            ),
-                            const SizedBox(height: 10),
-                            const Text(
-                              'Use your last name in capital letters.',
-                              style: TextStyle(color: Color(0xFF62718A)),
-                            ),
-                            if (_error != null) ...[
-                              const SizedBox(height: 14),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: colors.errorContainer,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  _error!,
-                                  style: TextStyle(
-                                    color: colors.onErrorContainer,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 22),
-                            SizedBox(
-                              height: 52,
-                              child: FilledButton(
-                                onPressed: _loading ? null : _login,
-                                child: _loading
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Text('Sign in'),
-                              ),
-                            ),
-                          ],
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
+                    const SizedBox(height: 22),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: blue,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(57),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: _loading ? null : _continue,
+                      child: _loading
+                          ? const SizedBox.square(
+                              dimension: 19,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              _enterPassword
+                                  ? 'Sign in'
+                                  : 'Continue with student ID',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'SMCTI • Smart Event Attendance',
+                    const SizedBox(height: 14),
+                    Text(
+                      _enterPassword
+                          ? 'Signing in with ${_studentNoController.text.trim()}'
+                          : 'Sign in with your school-issued student account.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF718096)),
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
+                    TextButton(
+                      onPressed: _loading
+                          ? null
+                          : (_enterPassword
+                                ? () => setState(() {
+                                    _enterPassword = false;
+                                    _passwordController.clear();
+                                    _error = null;
+                                  })
+                                : _showAccountHelp),
+                      child: Text(
+                        _enterPassword
+                            ? 'Change student ID'
+                            : 'New student? Get account help',
+                        style: const TextStyle(
+                          color: blue,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
