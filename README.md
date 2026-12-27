@@ -3,7 +3,7 @@
 The repository has two top-level project folders:
 
 - `APP/` — Flutter student app and ESP32 RFID scanner firmware.
-- `WEB/backend/` — Supabase schema, Edge Function, and API documentation. The admin web interface is not built yet.
+- `WEB/backend/` — Supabase schema, Edge Function, and API documentation. `WEB/admin/` is the Next.js (React + TypeScript) admin console (intro and sign-in screen so far).
 
 ## Windows setup
 

@@ -1,3 +1,4 @@
+import '../models/announcement.dart';
 import '../models/student.dart';
 
 /// App-facing contract for student, attendance, event, and feedback features.
@@ -11,6 +12,7 @@ abstract interface class StudentPortalApi {
   Future<Map<String, dynamic>> getStudentTotals(int studentId);
   Future<List<Map<String, dynamic>>> getAttendanceHistory(int studentId);
   Future<List<Map<String, dynamic>>> getActiveEvents();
+  Future<List<Announcement>> getAnnouncements({String? programCode});
   Future<void> submitFeedback({
     required int eventId,
     required int studentId,

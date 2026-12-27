@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../backend/models/announcement.dart';
 import '../../../backend/models/student.dart';
 import '../../../backend/services/app_api.dart';
+import '../../widgets/announcements_card.dart';
 import '../attendance_history/attendance_history_screen.dart';
 import '../feedback/feedback_screen.dart';
 import '../login/login_screen.dart';
@@ -17,14 +19,34 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<Map<String, dynamic>> _totalsFuture;
 
+  late Future<List<Announcement>> _announcementsFuture;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     _load();
+    // Reopening the app brings in anything sent while it was away.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => setState(_loadAnnouncements),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _loadAnnouncements() {
+    _announcementsFuture = AppApi.instance.getAnnouncements(
+      programCode: widget.student.programCode,
+    );
   }
 
   void _load() {
     _totalsFuture = AppApi.instance.getStudentTotals(widget.student.id);
+    _loadAnnouncements();
   }
 
   Future<void> _refresh() async {
@@ -130,6 +152,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
               },
             ),
+            const SizedBox(height: 16),
+            Text(
+              'Announcements',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            AnnouncementsCard(future: _announcementsFuture),
             const SizedBox(height: 16),
             Text(
               'Actions',

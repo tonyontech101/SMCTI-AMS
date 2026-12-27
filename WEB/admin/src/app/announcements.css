@@ -1,0 +1,52 @@
+/* Announcements page, from the approved design. Builds on the Events page cards and fields. */
+.ov .an-send { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.ov .an-send:disabled { opacity: 0.6; cursor: wait; }
+.an-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.an-group > p { flex-basis: 100%; margin: 0 0 -3px !important; font-size: 13px; font-weight: 700; }
+.ov .an-chip { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 17px; border-radius: 99px; background: #f1f2f8; font-size: 13.5px; font-weight: 700; transition: background-color 0.2s, color 0.2s, scale 0.12s; }
+.ov .an-chip[aria-pressed='true'] { background: var(--blue); color: #fff; }
+.ov .an-chip:active { scale: 0.97; }
+.an-chip .ov-icon { width: 17px; height: 17px; }
+.an-gap { margin-top: 16px; }
+.an-grid { flex: 1 0 auto; }
+@media (min-width: 1101px) and (min-height: 721px) { .an-gap { margin-top: 24px; } .an-group { margin-top: 22px; } .an-phones { margin-top: 18px; } }
+.ev-field textarea.an-text { height: 112px; }
+.an-rule { margin-top: 20px !important; padding-top: 20px; border-top: 1px solid #eceef5; }
+.an-at { height: 42px; padding: 0 14px; border: 1px solid #cfd3e2; border-radius: 99px; font: inherit; font-size: 13.5px; font-weight: 600; }
+
+.an-phones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.an-phones label { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 16px; border: 1px solid #cfd3e2; border-radius: 12px; cursor: pointer; transition: background-color 0.2s, border-color 0.2s; }
+.an-phones label:has(:checked) { border-color: var(--blue); background: #e8ebfe; }
+.an-phones label:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.an-phones .ov-icon { width: 24px; height: 24px; color: var(--blue); }
+.an-phones span { flex: 1; display: flex; flex-direction: column; line-height: 1.4; }
+.an-phones strong { font-size: 14px; }
+.an-phones small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.an-phones input { width: 18px; height: 18px; margin: 0; accent-color: var(--blue); }
+
+.ov-card.an-looks { background: var(--blue); color: #fff; }
+.an-looks h3 { margin: 16px 0 8px; font-size: 13px; font-weight: 700; }
+.an-note { display: flex; gap: 14px; padding: 14px; border-radius: 22px; background: #fff; color: #0d0e14; }
+.an-note[data-os='Android'] { border-radius: 28px; }
+.an-badge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--blue); color: #fff; }
+.an-note[data-os='Android'] .an-badge { border-radius: 50%; }
+.an-badge .logo { width: 28px; }
+.an-note > div { flex: 1; display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.an-note p { display: flex; justify-content: space-between; margin: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
+.an-note strong { font-size: 14px; }
+.an-note time { font-weight: 500; }
+
+.an-empty { margin-top: 12px !important; color: var(--muted); font-size: 13px; font-weight: 500; }
+.an-sent { margin-top: 8px !important; padding: 0; }
+.an-sent li { display: flex; align-items: center; gap: 12px; min-height: 66px; border-bottom: 1px solid #eceef5; }
+.an-sent li:last-child { border-bottom: 0; }
+.an-sent li > span { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #e8ebfe; color: var(--blue); }
+.an-sent p { display: flex; flex-direction: column; margin: 0; line-height: 1.5; }
+.an-sent li > span + p { flex: 1; min-width: 0; }
+.an-sent li > p:last-child { align-items: flex-end; }
+.an-sent strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; }
+.an-sent small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+
+@media (max-width: 560px) {
+  .an-phones { grid-template-columns: minmax(0, 1fr); }
+}
