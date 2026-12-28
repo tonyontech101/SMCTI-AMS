@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../backend/models/student.dart';
@@ -63,11 +64,18 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
             final items = snapshot.data ?? const <Map<String, dynamic>>[];
             if (items.isEmpty) {
               return ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Icon(Icons.event_busy, size: 56, color: Colors.grey),
-                  SizedBox(height: 12),
-                  Center(child: Text('No attended events yet.')),
+                children: [
+                  const SizedBox(height: 80),
+                  Center(
+                    child: SvgPicture.asset(
+                      'assets/icons/attendance_empty.svg',
+                      width: 56,
+                      height: 56,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Center(child: Text('No attended events yet.')),
                 ],
               );
             }

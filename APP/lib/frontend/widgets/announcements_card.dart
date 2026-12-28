@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../backend/models/announcement.dart';
@@ -9,9 +10,9 @@ class AnnouncementsCard extends StatelessWidget {
   final Future<List<Announcement>> future;
 
   static const _icons = {
-    'change': Icons.campaign_outlined,
-    'reminder': Icons.alarm,
-    'tapout': Icons.logout,
+    'change': 'assets/icons/alert_memo.svg',
+    'reminder': 'assets/icons/alert_reminder.svg',
+    'tapout': 'assets/icons/alert_tapout.svg',
   };
 
   @override
@@ -36,7 +37,12 @@ class AnnouncementsCard extends StatelessWidget {
                   children: [
                     for (final a in items)
                       ListTile(
-                        leading: Icon(_icons[a.type] ?? Icons.campaign_outlined),
+                        leading: SvgPicture.asset(
+                          _icons[a.type] ?? 'assets/icons/alert_memo.svg',
+                          width: 24,
+                          height: 24,
+                          excludeFromSemantics: true,
+                        ),
                         title: Text(a.title),
                         subtitle: Text(
                           [

@@ -5,6 +5,7 @@ class Student {
     required this.fullName,
     this.programCode,
     this.programName,
+    this.yearLevel,
     this.rfidUid,
   });
 
@@ -13,6 +14,7 @@ class Student {
   final String fullName;
   final String? programCode;
   final String? programName;
+  final String? yearLevel;
   final String? rfidUid;
 
   factory Student.fromMap(Map<String, dynamic> map) {
@@ -27,6 +29,7 @@ class Student {
       fullName: (map['full_name'] ?? 'Student').toString(),
       programCode: programMap?['code']?.toString(),
       programName: programMap?['name']?.toString(),
+      yearLevel: map['year_level']?.toString(),
       rfidUid: map['rfid_uid']?.toString(),
     );
   }

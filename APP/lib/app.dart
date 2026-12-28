@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import 'frontend/screens/login/login_screen.dart';
+import 'frontend/screens/onboarding/onboarding_screen.dart';
 import 'frontend/screens/splash/splash_screen.dart';
 
 class SmctiApp extends StatefulWidget {
@@ -14,10 +16,34 @@ class SmctiApp extends StatefulWidget {
 }
 
 class _SmctiAppState extends State<SmctiApp> {
+  final _introFinished = Completer<void>();
+  final _initFinished = Completer<void>();
+  var _initStarted = false;
   late final Future<void> _startup = Future.wait<void>([
-    Future<void>.delayed(const Duration(seconds: 2)),
-    if (widget.initialize != null) widget.initialize!(),
+    _introFinished.future,
+    if (widget.initialize != null) _initFinished.future,
   ]).then<void>((_) {});
+
+  void _ensureInitialized(BuildContext context) {
+    if (_initStarted ||
+        widget.initialize == null ||
+        MediaQuery.sizeOf(context).isEmpty) {
+      return;
+    }
+    _initStarted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.sync(widget.initialize!).then(
+        (_) {
+          if (!_initFinished.isCompleted) _initFinished.complete();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!_initFinished.isCompleted) {
+            _initFinished.completeError(error, stackTrace);
+          }
+        },
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,11 +57,12 @@ class _SmctiAppState extends State<SmctiApp> {
       home: FutureBuilder<void>(
         future: _startup,
         builder: (context, snapshot) {
+          _ensureInitialized(context);
           if (snapshot.connectionState != ConnectionState.done) {
-            return const SplashScreen();
+            return SplashScreen(onFinished: () => _introFinished.complete());
           }
           if (widget.configured && !snapshot.hasError) {
-            return const LoginScreen();
+            return const OnboardingScreen();
           }
           return Scaffold(
             body: Center(
