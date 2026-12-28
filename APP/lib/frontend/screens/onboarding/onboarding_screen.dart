@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material;
 
 import '../login/login_screen.dart';
@@ -254,10 +255,11 @@ class _CheckInPreview extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Icon(
-                      CupertinoIcons.check_mark_circled_solid,
-                      color: Color(0xff0b8a24),
-                      size: 26,
+                    SvgPicture.asset(
+                      'assets/icons/ui_check_circle_fill.svg',
+                      width: 26,
+                      height: 26,
+                      excludeFromSemantics: true,
                     ),
                   ],
                 ),

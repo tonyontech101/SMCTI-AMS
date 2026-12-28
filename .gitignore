@@ -12,6 +12,7 @@ APP/RFID_Scanner/diagram.json
 APP/RFID_Scanner/wokwi.toml
 
 # Local secrets/configuration
+samplelogin
 APP/env.json
 APP/.env
 APP/.env.*

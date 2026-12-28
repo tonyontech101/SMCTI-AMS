@@ -1,3 +1,4 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../backend/models/student.dart';
@@ -116,16 +117,26 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               const SizedBox(height: 12),
               SegmentedButton<String>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: 'feedback',
-                    label: Text('Feedback'),
-                    icon: Icon(Icons.thumb_up_alt_outlined),
+                    label: const Text('Feedback'),
+                    icon: SvgPicture.asset(
+                      'assets/icons/feedback_thumbs_up.svg',
+                      width: 18,
+                      height: 18,
+                      excludeFromSemantics: true,
+                    ),
                   ),
                   ButtonSegment(
                     value: 'report',
-                    label: Text('Report'),
-                    icon: Icon(Icons.report_outlined),
+                    label: const Text('Report'),
+                    icon: SvgPicture.asset(
+                      'assets/icons/feedback_report.svg',
+                      width: 18,
+                      height: 18,
+                      excludeFromSemantics: true,
+                    ),
                   ),
                 ],
                 selected: {_type},
@@ -170,7 +181,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.send),
+                    : SvgPicture.asset(
+                        'assets/icons/feedback_send.svg',
+                        width: 18,
+                        height: 18,
+                        excludeFromSemantics: true,
+                      ),
                 label: Text(_submitting ? 'Submitting...' : 'Submit'),
               ),
             ],

@@ -36,6 +36,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   cupertino_ui: ^1.1.8
+  flutter_svg: ^2.1.0
   supabase_flutter: ^2.18.5
 
 dev_dependencies:
@@ -63,6 +64,8 @@ flutter:
     - assets/school_seal.png
     - assets/marian_students.jpg
     - assets/Marian Student.jpg
+    - assets/SMCT students-HomeCard.jpg
+    - assets/icons/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material;
 
 import '../../../backend/models/student.dart';
@@ -456,12 +455,13 @@ class _GroupedCredentialsCard extends StatelessWidget {
                 onPressed: enabled ? onToggleObscure : null,
                 child: Semantics(
                   label: obscurePassword ? 'Show password' : 'Hide password',
-                  child: Icon(
+                  child: SvgPicture.asset(
                     obscurePassword
-                        ? CupertinoIcons.eye
-                        : CupertinoIcons.eye_slash,
-                    color: _secondary,
-                    size: 21,
+                        ? 'assets/icons/login_eye.svg'
+                        : 'assets/icons/login_eye_slash.svg',
+                    width: 22,
+                    height: 22,
+                    excludeFromSemantics: true,
                   ),
                 ),
               ),
@@ -654,9 +654,13 @@ class _QuickSignInButton extends StatelessWidget {
             child: SizedBox.square(
               dimension: 62,
               child: Center(
-                child: CustomPaint(
-                  size: const Size.square(26),
-                  painter: _QuickSignInGlyphPainter(glyph),
+                child: SvgPicture.asset(
+                  glyph == _QuickSignInGlyph.contactless
+                      ? 'assets/icons/login_contactless.svg'
+                      : 'assets/icons/login_face_id.svg',
+                  width: 26,
+                  height: 26,
+                  excludeFromSemantics: true,
                 ),
               ),
             ),
@@ -675,85 +679,4 @@ class _QuickSignInButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _QuickSignInGlyphPainter extends CustomPainter {
-  const _QuickSignInGlyphPainter(this.glyph);
-
-  final _QuickSignInGlyph glyph;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final stroke = Paint()
-      ..color = _blue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.3 * s
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    if (glyph == _QuickSignInGlyph.contactless) {
-      final center = Offset(3.4 * s, 12 * s);
-      const sweep = 1.22;
-      const start = -sweep / 2;
-      stroke.strokeWidth = 2.6 * s;
-      for (final radius in [5.4, 10.1, 14.8]) {
-        canvas.drawArc(
-          Rect.fromCircle(center: center, radius: radius * s),
-          start,
-          sweep,
-          false,
-          stroke,
-        );
-      }
-      return;
-    }
-
-    // Face ID glyph: four rounded corner brackets + circular face, eyes, smile.
-    stroke.strokeWidth = 2.1 * s;
-    const min = 3.2;
-    const max = 20.8;
-    const arm = 4.2;
-    const r = 2.2;
-    final brackets = Path()
-      // Top-left
-      ..moveTo(min * s, (min + arm) * s)
-      ..lineTo(min * s, (min + r) * s)
-      ..quadraticBezierTo(min * s, min * s, (min + r) * s, min * s)
-      ..lineTo((min + arm) * s, min * s)
-      // Top-right
-      ..moveTo((max - arm) * s, min * s)
-      ..lineTo((max - r) * s, min * s)
-      ..quadraticBezierTo(max * s, min * s, max * s, (min + r) * s)
-      ..lineTo(max * s, (min + arm) * s)
-      // Bottom-right
-      ..moveTo(max * s, (max - arm) * s)
-      ..lineTo(max * s, (max - r) * s)
-      ..quadraticBezierTo(max * s, max * s, (max - r) * s, max * s)
-      ..lineTo((max - arm) * s, max * s)
-      // Bottom-left
-      ..moveTo((min + arm) * s, max * s)
-      ..lineTo((min + r) * s, max * s)
-      ..quadraticBezierTo(min * s, max * s, min * s, (max - r) * s)
-      ..lineTo(min * s, (max - arm) * s);
-    canvas.drawPath(brackets, stroke);
-
-    canvas.drawCircle(Offset(12 * s, 12 * s), 5.6 * s, stroke..strokeWidth = 1.9 * s);
-
-    final fill = Paint()..color = _blue;
-    canvas.drawCircle(Offset(10.1 * s, 11.1 * s), 1.05 * s, fill);
-    canvas.drawCircle(Offset(13.9 * s, 11.1 * s), 1.05 * s, fill);
-
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(12 * s, 11.8 * s), radius: 2.8 * s),
-      math.pi * 0.18,
-      math.pi * 0.64,
-      false,
-      stroke..strokeWidth = 1.65 * s,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_QuickSignInGlyphPainter oldDelegate) =>
-      oldDelegate.glyph != glyph;
 }
