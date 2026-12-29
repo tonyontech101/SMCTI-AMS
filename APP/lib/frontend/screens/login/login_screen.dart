@@ -50,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _login() async {
     if (_loading) return;
     final studentNo = _studentNoController.text.trim();
-    final password = _passwordController.text.trim().toUpperCase();
+    final password = _passwordController.text.trim();
 
     if (studentNo.isEmpty) {
       setState(() => _error = 'Enter your School ID.');
@@ -63,10 +63,6 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    _passwordController.value = _passwordController.value.copyWith(
-      text: password,
-      selection: TextSelection.collapsed(offset: password.length),
-    );
     FocusScope.of(context).unfocus();
 
     setState(() {
@@ -78,6 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final Student? student = await _api.loginWithStudentId(
         studentNo: studentNo,
         password: password,
+        keepSignedIn: _keepSignedIn,
       );
 
       if (!mounted) return;
@@ -88,15 +85,33 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.of(context).pushReplacement(
         CupertinoPageRoute<void>(
-          builder: (_) => DashboardScreen(student: student),
+          builder: (_) => DashboardScreen(student: student, api: widget.api),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      setState(() => _error = _friendlySignInError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _friendlySignInError(Object error) {
+    const fallback = 'Unable to sign in right now. Please try again.';
+    if (error is! Exception) return fallback;
+    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    final lower = message.toLowerCase();
+    if (message.isEmpty ||
+        message.length > 140 ||
+        message.contains('\n') ||
+        lower.contains('postgrest') ||
+        lower.contains('socketexception') ||
+        lower.contains('clientexception') ||
+        lower.contains('sql') ||
+        lower.contains('stack')) {
+      return fallback;
+    }
+    return message;
   }
 
   void _showInfoDialog({required String title, required String message}) {
@@ -276,7 +291,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? null
                                       : () => _showInfoDialog(
                                           title: 'Password help',
-                                          message: 'Use your school-issued ID and your last name in capital letters. If you still cannot sign in, contact campus ICT or the registrar.',
+                                          message: 'Use your school-issued ID and student portal password. If you still cannot sign in, contact campus ICT or the registrar.',
                                         ),
                                   child: const Text(
                                     'Forgot password?',
@@ -328,7 +343,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? null
                                       : () => _showInfoDialog(
                                           title: 'Campus ICT Support',
-                                          message: 'Sign in with the School ID issued by St. Mary’s College of Tagum and your last name in capital letters. For account issues, visit the campus ICT office.',
+                                          message: 'Sign in with your school-issued ID and student portal password from St. Mary’s College of Tagum. For account issues, visit the campus ICT office.',
                                         ),
                                   child: const Text(
                                     'Need help? Contact campus ICT',
@@ -480,7 +495,7 @@ class _GroupedCredentialsCard extends StatelessWidget {
                 cursorColor: _blue,
                 autocorrect: false,
                 enableSuggestions: false,
-                textCapitalization: TextCapitalization.characters,
+                textCapitalization: TextCapitalization.none,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
                 padding: const EdgeInsets.symmetric(vertical: 16),

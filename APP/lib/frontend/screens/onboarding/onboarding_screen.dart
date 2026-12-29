@@ -6,13 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material;
 
+import '../../../backend/services/student_portal_api.dart';
 import '../login/login_screen.dart';
 import '../splash/mrn_mark.dart';
 
 const _blue = Color(0xff0115fa);
 
 class OnboardingScreen extends StatelessWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({super.key, this.api});
+
+  final StudentPortalApi? api;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +53,7 @@ class OnboardingScreen extends StatelessWidget {
                       ),
                       onPressed: () => Navigator.of(context).pushReplacement(
                         CupertinoPageRoute<void>(
-                          builder: (_) => const LoginScreen(),
+                          builder: (_) => LoginScreen(api: api),
                         ),
                       ),
                       child: const Text(

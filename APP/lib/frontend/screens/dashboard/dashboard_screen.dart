@@ -133,9 +133,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _logout() {
+  Future<void> _logout() async {
+    try {
+      await _api.signOut();
+    } catch (_) {}
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      CupertinoPageRoute<void>(builder: (_) => const LoginScreen()),
+      CupertinoPageRoute<void>(builder: (_) => LoginScreen(api: widget.api)),
       (_) => false,
     );
   }
