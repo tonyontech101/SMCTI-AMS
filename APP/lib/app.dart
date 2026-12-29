@@ -48,7 +48,7 @@ class _SmctiAppState extends State<SmctiApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SMCTI Smart Event Attendance',
+      title: 'Marian',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),

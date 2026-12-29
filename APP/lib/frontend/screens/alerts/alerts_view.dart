@@ -100,9 +100,8 @@ List<AlertEntry> buildAlertEntries({
     final eventTitle = (item['event_title'] ?? 'Campus Event').toString();
     final status = (item['status'] ?? 'present').toString().toLowerCase();
     final points = item['points'] ?? 0;
-    final parsed = DateTime.tryParse(
-      item['attended_at']?.toString() ?? '',
-    )?.toLocal();
+    final parsed = DateTime.tryParse(item['attended_at']?.toString() ?? '')
+        ?.toLocal();
     final ts = parsed ?? now;
 
     final isAbsent = status == 'absent';
@@ -167,7 +166,13 @@ List<AlertEntry> buildDummyAlertEntries(DateTime now) {
       iconKind: AlertIconKind.flask,
       title: 'Research Colloquium added',
       body: 'Thu 17 Dec, 1:00 PM, AVR Hall',
-      timestamp: DateTime(yesterday.year, yesterday.month, yesterday.day, 16, 15),
+      timestamp: DateTime(
+        yesterday.year,
+        yesterday.month,
+        yesterday.day,
+        16,
+        15,
+      ),
       defaultUnread: false,
     ),
   ];
@@ -526,7 +531,10 @@ class _AlertContentRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _AlertSvgBadge(kind: entry.iconKind),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: _AlertSvgBadge(kind: entry.iconKind),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -600,47 +608,19 @@ class _AlertSvgBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (asset, bg) = switch (kind) {
-      AlertIconKind.memo => (
-        'assets/icons/alert_memo.svg',
-        const Color(0xFFFFF3C7),
-      ),
-      AlertIconKind.checkIn => (
-        'assets/icons/alert_check_in.svg',
-        const Color(0xFFE1F4E3),
-      ),
-      AlertIconKind.reminder => (
-        'assets/icons/alert_reminder.svg',
-        const Color(0xFFE8ECFF),
-      ),
-      AlertIconKind.flask => (
-        'assets/icons/alert_flask.svg',
-        const Color(0xFFE8ECFF),
-      ),
-      AlertIconKind.tapout => (
-        'assets/icons/alert_tapout.svg',
-        const Color(0xFFFEECEE),
-      ),
+    final asset = switch (kind) {
+      AlertIconKind.memo => 'assets/icons/alert_memo.svg',
+      AlertIconKind.checkIn => 'assets/icons/alert_check_in.svg',
+      AlertIconKind.reminder => 'assets/icons/alert_reminder.svg',
+      AlertIconKind.flask => 'assets/icons/alert_flask.svg',
+      AlertIconKind.tapout => 'assets/icons/alert_tapout.svg',
     };
 
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: bg,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-      ),
-      child: SizedBox.square(
-        dimension: 46,
-        child: Center(
-          child: SvgPicture.asset(
-            asset,
-            width: 24,
-            height: 24,
-            excludeFromSemantics: true,
-          ),
-        ),
-      ),
+    return SvgPicture.asset(
+      asset,
+      width: 28,
+      height: 28,
+      excludeFromSemantics: true,
     );
   }
 }

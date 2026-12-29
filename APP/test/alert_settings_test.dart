@@ -1,0 +1,219 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:smcti_event_app/backend/models/announcement.dart';
+import 'package:smcti_event_app/backend/models/student.dart';
+import 'package:smcti_event_app/backend/services/student_portal_api.dart';
+import 'package:smcti_event_app/frontend/screens/alerts/alert_settings_screen.dart';
+import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
+
+class _FakeAlertSettingsApi implements StudentPortalApi {
+  @override
+  Future<Student?> loginWithStudentId({
+    required String studentNo,
+    required String lastNamePassword,
+  }) async => null;
+
+  @override
+  Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
+    'total_events_attended': 18,
+    'total_points': 46,
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> getAttendanceHistory(
+    int studentId,
+  ) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getActiveEvents() async => const [];
+
+  @override
+  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
+      const [];
+
+  @override
+  Future<void> submitFeedback({
+    required int eventId,
+    required int studentId,
+    required String type,
+    required String message,
+    int? rating,
+  }) async {}
+}
+
+const _student = Student(
+  id: 1,
+  studentNo: '2023-01542',
+  fullName: 'Juan M. Dela Cruz',
+  programCode: 'BSIT',
+  programName: 'Information Technology',
+  yearLevel: '3rd year',
+);
+
+Future<void> _openAlertSettings(
+  WidgetTester tester, {
+  required Size size,
+  double scale = 1.0,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(scale),
+          padding: EdgeInsets.only(
+            top: size.height > 800 ? 44 : 20,
+            bottom: size.height > 800 ? 34 : 0,
+          ),
+        ),
+        child: DashboardScreen(
+          student: _student,
+          api: _FakeAlertSettingsApi(),
+          now: DateTime(2026, 12, 12, 12, 11),
+          initialTab: 3,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(
+    find.byKey(const Key('profile-alert-settings-row')),
+  );
+  await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final size in [
+    const Size(375, 667),
+    const Size(390, 844),
+    const Size(320, 568),
+    const Size(844, 390),
+  ]) {
+    testWidgets('Alert settings fits $size and supports enlarged text', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: TextScaler.linear(scale),
+                padding: EdgeInsets.only(
+                  top: size.height > 800 ? 44 : 20,
+                  bottom: size.height > 800 ? 34 : 0,
+                ),
+              ),
+              child: const AlertSettingsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Alert settings'), findsOneWidget);
+        expect(find.text('Allow alerts'), findsOneWidget);
+        expect(find.byType(SvgPicture), findsWidgets);
+      }
+    });
+  }
+
+  testWidgets(
+    'Alert settings renders custom SVGs, toggles reminders and switches, disables sub-sections when off, and persists on back',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await _openAlertSettings(tester, size: const Size(390, 844));
+
+      // Header, sections, and all rows.
+      expect(find.text('Alert settings'), findsOneWidget);
+      expect(find.text('Allow alerts'), findsOneWidget);
+      expect(find.text('Sent to this phone'), findsOneWidget);
+      expect(find.text('Remind me'), findsOneWidget);
+      expect(find.text('1 day before'), findsOneWidget);
+      expect(find.text('3 hours before'), findsOneWidget);
+      expect(find.text('1 hour before'), findsOneWidget);
+      expect(find.text('15 minutes before'), findsOneWidget);
+      expect(find.text('What to send'), findsOneWidget);
+      expect(find.text('Required events'), findsOneWidget);
+      expect(find.text('Before tap-in opens'), findsOneWidget);
+      expect(find.text('Tap receipts'), findsOneWidget);
+      expect(find.text('Time in and time out'), findsOneWidget);
+      expect(find.text('School memos'), findsOneWidget);
+      expect(find.text('Changes and notices'), findsOneWidget);
+      expect(find.text('Quiet hours'), findsOneWidget);
+      expect(find.text('10:00 PM to 6:00 AM'), findsOneWidget);
+
+      // Custom SVGs used for back chevron, 5 setting icons, and 2 default checkmarks.
+      expect(
+        find.byType(SvgPicture).evaluate().length,
+        greaterThanOrEqualTo(8),
+      );
+      expect(find.byKey(const Key('reminder-check-1_day')), findsOneWidget);
+      expect(find.byKey(const Key('reminder-check-3_hours')), findsNothing);
+      expect(find.byKey(const Key('reminder-check-1_hour')), findsOneWidget);
+      expect(find.byKey(const Key('reminder-check-15_minutes')), findsNothing);
+
+      // Default switch values match mockup (Allow, Required, Receipts, Memos ON; Quiet hours OFF).
+      final allowSwitch = find.byKey(const Key('alert-allow-switch'));
+      final requiredSwitch = find.byKey(const Key('alert-required-switch'));
+      final receiptsSwitch = find.byKey(const Key('alert-receipts-switch'));
+      final memosSwitch = find.byKey(const Key('alert-memos-switch'));
+      final quietSwitch = find.byKey(const Key('alert-quiet-switch'));
+
+      expect(tester.widget<CupertinoSwitch>(allowSwitch).value, isTrue);
+      expect(tester.widget<CupertinoSwitch>(requiredSwitch).value, isTrue);
+      expect(tester.widget<CupertinoSwitch>(receiptsSwitch).value, isTrue);
+      expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
+
+      // Multi-select reminder toggles.
+      await tester.tap(find.text('3 hours before'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reminder-check-3_hours')), findsOneWidget);
+
+      await tester.tap(find.text('1 day before'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reminder-check-1_day')), findsNothing);
+
+      // Toggle Quiet hours ON.
+      await tester.ensureVisible(quietSwitch);
+      await tester.tap(quietSwitch);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+
+      // Turning Allow alerts OFF disables sub-controls (tapping 15 minutes does nothing).
+      await tester.ensureVisible(allowSwitch);
+      await tester.tap(allowSwitch);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CupertinoSwitch>(allowSwitch).value, isFalse);
+      await tester.tap(find.text('15 minutes before'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reminder-check-15_minutes')), findsNothing);
+
+      // Turning Allow alerts back ON restores interactivity and previous selections.
+      await tester.tap(allowSwitch);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CupertinoSwitch>(allowSwitch).value, isTrue);
+      expect(find.byKey(const Key('reminder-check-3_hours')), findsOneWidget);
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+
+      // Back returns to Profile and re-opening keeps selections persisted.
+      await tester.tap(find.byKey(const Key('alert-settings-back-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Juan M. Dela Cruz'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reminder-check-3_hours')), findsOneWidget);
+      expect(find.byKey(const Key('reminder-check-1_day')), findsNothing);
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+    },
+  );
+}

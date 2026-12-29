@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <path d="M9 5.5H6.8C5.8 5.5 5 6.3 5 7.3V18.5C5 19.5 5.8 20.3 6.8 20.3H17.2C18.2 20.3 19 19.5 19 18.5V7.3C19 6.3 18.2 5.5 17.2 5.5H15" stroke="#0115FA" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="9" y="3.7" width="6" height="3.2" rx="1.4" stroke="#0115FA" stroke-width="1.8"/>
-  <path d="M8.8 11.5H15.2" stroke="#0115FA" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M8.8 15.2H13.6" stroke="#0115FA" stroke-width="1.8" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none">
+  <rect x="5" y="5.8" width="16.4" height="18" rx="3.2" fill="#0115FA" fill-opacity="0.11" stroke="#0115FA" stroke-width="1.8"/>
+  <rect x="9.6" y="3.8" width="7.2" height="3.8" rx="1.5" fill="#FCD12A" stroke="#D97706" stroke-width="1"/>
+  <path d="M8.6 12.6H15.8" stroke="#101991" stroke-opacity="0.6" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M8.6 16.4H13.4" stroke="#101991" stroke-opacity="0.4" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="20.2" cy="19.6" r="4.8" fill="#157A2E" stroke="#FFFFFF" stroke-width="1.6"/>
+  <path d="M18 19.6L19.5 21.1L22.5 18.1" stroke="#FFFFFF" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -134,13 +134,21 @@ void main() {
       expect(find.textContaining('Tap ID'), findsNothing);
 
       // Custom SVGs used for portrait, NFC icon, 5 row icons, 5 chevrons, and nav bar.
-      expect(find.byType(SvgPicture).evaluate().length, greaterThanOrEqualTo(12));
+      expect(
+        find.byType(SvgPicture).evaluate().length,
+        greaterThanOrEqualTo(12),
+      );
 
-      // Student information sheet
+      // Student information pushes full screen and returns cleanly
       await tester.tap(find.byKey(const Key('profile-student-info-row')));
       await tester.pumpAndSettle();
-      expect(find.text('BSIT - Information Technology'), findsOneWidget);
-      await tester.tap(find.text('Done'));
+      expect(find.text('Student name'), findsOneWidget);
+      expect(find.text('Course and year'), findsOneWidget);
+      expect(find.text('Semester'), findsOneWidget);
+      expect(find.text('SY'), findsOneWidget);
+      expect(find.text('ID number'), findsOneWidget);
+      expect(find.text('Religion'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('student-info-back-button')));
       await tester.pumpAndSettle();
 
       // Digital school ID sheet
@@ -153,21 +161,14 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
-      // Alert settings sheet with interactive CupertinoSwitches
+      // Alert settings pushes full screen with switches and returns cleanly
       await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
       await tester.pumpAndSettle();
-      expect(find.byType(CupertinoSwitch), findsNWidgets(3));
-      expect(
-        tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch).first).value,
-        isTrue,
-      );
-      await tester.tap(find.byType(CupertinoSwitch).first);
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch).first).value,
-        isFalse,
-      );
-      await tester.tap(find.text('Done'));
+      expect(find.text('Allow alerts'), findsOneWidget);
+      expect(find.text('Remind me'), findsOneWidget);
+      expect(find.text('What to send'), findsOneWidget);
+      expect(find.byType(CupertinoSwitch), findsNWidgets(5));
+      await tester.tap(find.byKey(const Key('alert-settings-back-button')));
       await tester.pumpAndSettle();
 
       // Help and ICT support action sheet
@@ -179,7 +180,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Log out confirmation: Cancel stays on Profile
-      await tester.ensureVisible(find.byKey(const Key('profile-logout-button')));
+      await tester.ensureVisible(
+        find.byKey(const Key('profile-logout-button')),
+      );
       await tester.tap(find.byKey(const Key('profile-logout-button')));
       await tester.pumpAndSettle();
       expect(find.text('Log out?'), findsOneWidget);
