@@ -155,206 +155,201 @@ class _LoginScreenState extends State<LoginScreen> {
                             16,
                             12,
                           ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Center(
-                                  child: Image.asset(
-                                    'assets/school_seal.png',
-                                    width: compact ? 92 : 108,
-                                    height: compact ? 92 : 108,
-                                    semanticLabel:
-                                        'St. Mary’s College of Tagum seal',
-                                  ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(
+                                child: Image.asset(
+                                  'assets/school_seal.png',
+                                  width: compact ? 92 : 108,
+                                  height: compact ? 92 : 108,
+                                  semanticLabel:
+                                      'St. Mary’s College of Tagum seal',
                                 ),
-                                SizedBox(height: compact ? 16 : 22),
-                                Semantics(
-                                  header: true,
-                                  child: const Text(
-                                    'Welcome back',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: _ink,
-                                      fontSize: 32,
-                                      height: 1.15,
-                                      letterSpacing: -0.8,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Sign in with your school account',
+                              ),
+                              SizedBox(height: compact ? 16 : 22),
+                              Semantics(
+                                header: true,
+                                child: const Text(
+                                  'Welcome back',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: _secondary,
-                                    fontSize: 16,
-                                    height: 1.35,
-                                    letterSpacing: -0.2,
+                                    color: _ink,
+                                    fontSize: 32,
+                                    height: 1.15,
+                                    letterSpacing: -0.8,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                SizedBox(height: compact ? 24 : 34),
-                                AutofillGroup(
-                                  child: _GroupedCredentialsCard(
-                                    studentNoController: _studentNoController,
-                                    passwordController: _passwordController,
-                                    studentNoFocus: _studentNoFocus,
-                                    passwordFocus: _passwordFocus,
-                                    obscurePassword: _obscurePassword,
-                                    keepSignedIn: _keepSignedIn,
-                                    enabled: !_loading,
-                                    onToggleObscure: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
-                                    onToggleKeepSignedIn: (value) {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _keepSignedIn = value);
-                                    },
-                                    onChanged: _error == null
-                                        ? null
-                                        : () => setState(() => _error = null),
-                                    onSubmit: _login,
-                                  ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Sign in with your school account',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: _secondary,
+                                  fontSize: 16,
+                                  height: 1.35,
+                                  letterSpacing: -0.2,
                                 ),
-                                if (_error != null)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      12,
-                                      10,
-                                      12,
-                                      0,
-                                    ),
-                                    child: Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        _error!,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: CupertinoColors.systemRed,
-                                          fontSize: 13.5,
-                                          height: 1.3,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
+                              ),
+                              SizedBox(height: compact ? 24 : 34),
+                              AutofillGroup(
+                                child: _GroupedCredentialsCard(
+                                  studentNoController: _studentNoController,
+                                  passwordController: _passwordController,
+                                  studentNoFocus: _studentNoFocus,
+                                  passwordFocus: _passwordFocus,
+                                  obscurePassword: _obscurePassword,
+                                  keepSignedIn: _keepSignedIn,
+                                  enabled: !_loading,
+                                  onToggleObscure: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
                                   ),
-                                const SizedBox(height: 20),
-                                CupertinoButton(
-                                  color: _blue,
-                                  disabledColor: _blue.withValues(alpha: 0.55),
-                                  borderRadius: BorderRadius.circular(999),
-                                  minimumSize: const Size.fromHeight(54),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 16,
+                                  onToggleKeepSignedIn: (value) {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _keepSignedIn = value);
+                                  },
+                                  onChanged: _error == null
+                                      ? null
+                                      : () => setState(() => _error = null),
+                                  onSubmit: _login,
+                                ),
+                              ),
+                              if (_error != null)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    10,
+                                    12,
+                                    0,
                                   ),
-                                  onPressed: _loading ? null : _login,
-                                  child: _loading
-                                      ? const CupertinoActivityIndicator(
-                                          color: CupertinoColors.white,
-                                        )
-                                      : const Text(
-                                          'Sign in',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            color: CupertinoColors.white,
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: -0.2,
-                                          ),
-                                        ),
-                                ),
-                                const SizedBox(height: 8),
-                                Center(
-                                  child: CupertinoButton(
-                                    minimumSize: const Size(44, 44),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    onPressed: _loading
-                                        ? null
-                                        : () => _showInfoDialog(
-                                            title: 'Password help',
-                                            message:
-                                                'Use your school-issued ID and your last name in capital letters. If you still cannot sign in, contact campus ICT or the registrar.',
-                                          ),
-                                    child: const Text(
-                                      'Forgot password?',
-                                      style: TextStyle(
-                                        color: _blue,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: compact ? 18 : 28),
-                                Wrap(
-                                  alignment: WrapAlignment.center,
-                                  spacing: 52,
-                                  runSpacing: 16,
-                                  children: [
-                                    _QuickSignInButton(
-                                      label: 'School ID',
-                                      glyph: _QuickSignInGlyph.contactless,
-                                      enabled: !_loading,
-                                      onPressed: () => _showInfoDialog(
-                                        title: 'Tap School ID',
-                                        message:
-                                            'Contactless school ID sign-in is not yet enabled on this device. Enter your School ID and password above to sign in.',
-                                      ),
-                                    ),
-                                    _QuickSignInButton(
-                                      label: 'Face ID',
-                                      glyph: _QuickSignInGlyph.faceId,
-                                      enabled: !_loading,
-                                      onPressed: () => _showInfoDialog(
-                                        title: 'Face ID',
-                                        message:
-                                            'Biometric sign-in is not yet set up on this device. Sign in with your School ID and password above.',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const Spacer(),
-                                SizedBox(height: compact ? 16 : 24),
-                                Center(
-                                  child: CupertinoButton(
-                                    minimumSize: const Size(44, 44),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    onPressed: _loading
-                                        ? null
-                                        : () => _showInfoDialog(
-                                            title: 'Campus ICT Support',
-                                            message:
-                                                'Sign in with the School ID issued by St. Mary’s College of Tagum and your last name in capital letters. For account issues, visit the campus ICT office.',
-                                          ),
-                                    child: const Text(
-                                      'Need help? Contact campus ICT',
+                                  child: Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                      _error!,
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: _secondary,
-                                        fontSize: 14,
+                                      style: const TextStyle(
+                                        color: CupertinoColors.systemRed,
+                                        fontSize: 13.5,
+                                        height: 1.3,
                                         fontWeight: FontWeight.w500,
-                                        letterSpacing: -0.15,
                                       ),
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              const SizedBox(height: 20),
+                              CupertinoButton(
+                                color: _blue,
+                                disabledColor: _blue.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(999),
+                                minimumSize: const Size.fromHeight(54),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 16,
+                                ),
+                                onPressed: _loading ? null : _login,
+                                child: _loading
+                                    ? const CupertinoActivityIndicator(
+                                        color: CupertinoColors.white,
+                                      )
+                                    : const Text(
+                                        'Sign in',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: CupertinoColors.white,
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                              ),
+                              const SizedBox(height: 8),
+                              Center(
+                                child: CupertinoButton(
+                                  minimumSize: const Size(44, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  onPressed: _loading
+                                      ? null
+                                      : () => _showInfoDialog(
+                                          title: 'Password help',
+                                          message: 'Use your school-issued ID and your last name in capital letters. If you still cannot sign in, contact campus ICT or the registrar.',
+                                        ),
+                                  child: const Text(
+                                    'Forgot password?',
+                                    style: TextStyle(
+                                      color: _blue,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: compact ? 18 : 28),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 52,
+                                runSpacing: 16,
+                                children: [
+                                  _QuickSignInButton(
+                                    label: 'School ID',
+                                    glyph: _QuickSignInGlyph.contactless,
+                                    enabled: !_loading,
+                                    onPressed: () => _showInfoDialog(
+                                      title: 'Tap School ID',
+                                      message: 'Contactless school ID sign-in is not yet enabled on this device. Enter your School ID and password above to sign in.',
+                                    ),
+                                  ),
+                                  _QuickSignInButton(
+                                    label: 'Face ID',
+                                    glyph: _QuickSignInGlyph.faceId,
+                                    enabled: !_loading,
+                                    onPressed: () => _showInfoDialog(
+                                      title: 'Face ID',
+                                      message: 'Biometric sign-in is not yet set up on this device. Sign in with your School ID and password above.',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Spacer(),
+                              SizedBox(height: compact ? 16 : 24),
+                              Center(
+                                child: CupertinoButton(
+                                  minimumSize: const Size(44, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  onPressed: _loading
+                                      ? null
+                                      : () => _showInfoDialog(
+                                          title: 'Campus ICT Support',
+                                          message: 'Sign in with the School ID issued by St. Mary’s College of Tagum and your last name in capital letters. For account issues, visit the campus ICT office.',
+                                        ),
+                                  child: const Text(
+                                    'Need help? Contact campus ICT',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _secondary,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      letterSpacing: -0.15,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                  );
-                },
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -500,29 +495,37 @@ class _GroupedCredentialsCard extends StatelessWidget {
                 onTap: enabled
                     ? () => onToggleKeepSignedIn(!keepSignedIn)
                     : null,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Keep me signed in',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 14, 4),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Keep me signed in',
+                            style: TextStyle(
+                              color: _ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: -0.15,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      CupertinoSwitch(
-                        key: const Key('keep-signed-in-switch'),
-                        value: keepSignedIn,
-                        activeTrackColor: _blue,
-                        onChanged: enabled ? onToggleKeepSignedIn : null,
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          height: 30,
+                          child: FittedBox(
+                            child: CupertinoSwitch(
+                              key: const Key('keep-signed-in-switch'),
+                              value: keepSignedIn,
+                              activeTrackColor: _blue,
+                              onChanged: enabled ? onToggleKeepSignedIn : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -577,7 +580,12 @@ class _FormInputRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(label, style: labelStyle),
-                    Row(children: [Expanded(child: child), ?trailing]),
+                    Row(
+                      children: [
+                        Expanded(child: child),
+                        ?trailing,
+                      ],
+                    ),
                   ],
                 )
               : Row(
