@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material, RefreshIndicator;
@@ -46,7 +47,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late int _tabIndex = widget.initialTab;
   final Set<int> _remindedEventIds = <int>{};
   final Set<String> _readAlertIds = <String>{};
-  bool _seededDefaultReminder = false;
 
   StudentPortalApi get _api => widget.api ?? AppApi.instance;
 
@@ -55,9 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _load();
     // Reopening the app brings in anything sent while it was away.
-    _lifecycle = AppLifecycleListener(
-      onResume: () => setState(_loadAnnouncements),
-    );
+    _lifecycle = AppLifecycleListener(onResume: () => setState(_load));
   }
 
   @override
@@ -181,6 +179,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           child: switch (_tabIndex) {
                             0 => _buildHomeTab(
                               announcements,
+                              attendanceHistory,
+                              showDemo:
+                                  kDebugMode &&
+                                  announcementSnap.connectionState ==
+                                      ConnectionState.done,
                               hasUnreadAlerts: hasUnreadAlerts,
                             ),
                             1 => _buildEventsTab(attendanceHistory),
@@ -236,15 +239,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildHomeTab(
-    List<Announcement> announcements, {
+    List<Announcement> announcements,
+    List<Map<String, dynamic>> history, {
     required bool hasUnreadAlerts,
+    required bool showDemo,
   }) {
     final now = widget.now ?? DateTime.now();
     final firstName = _firstName(widget.student.fullName);
     final initials = _initials(widget.student.fullName);
-    final tapoutAlert = announcements
-        .where((a) => a.type == 'tapout')
-        .firstOrNull;
+    final alerts = announcements.where((a) => a.type == 'tapout').toList();
+    if (showDemo && alerts.isEmpty) {
+      alerts.add(
+        Announcement(
+          type: 'tapout',
+          title: 'Demo · Missing tap-out',
+          eventTitle: 'Leadership Summit',
+          message: 'This example shows a check-in without a matching tap-out.',
+          publishedAt: now,
+        ),
+      );
+    }
+    final scans =
+        history
+            .where(
+              (r) =>
+                  (r['status'] == 'present' || r['status'] == 'late') &&
+                  _parseDate(r['attended_at']) != null,
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                _parseDate(b['attended_at'])!
+                    .compareTo(_parseDate(a['attended_at'])!),
+          );
+    final recentScans = scans.take(3).toList();
 
     return RefreshIndicator(
       color: kHomeBlue,
@@ -313,140 +341,258 @@ class _DashboardScreenState extends State<DashboardScreen> {
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _eventsFuture,
             builder: (context, eventsSnap) {
-              final isLoading =
-                  eventsSnap.connectionState == ConnectionState.waiting;
-              final events = eventsSnap.data ?? const <Map<String, dynamic>>[];
-              final sorted = _sortEventsForHome(events, now);
-              final dummyFallback = isLoading
-                  ? const <Map<String, dynamic>>[]
-                  : buildDummyEvents(now);
-              final featured = sorted.isNotEmpty
-                  ? sorted.first
-                  : (dummyFallback.isNotEmpty ? dummyFallback.first : null);
-              final featuredId = featured != null ? _asInt(featured['id']) : -1;
-              final featuredTitle = (featured?['title'] ?? '')
-                  .toString()
-                  .trim()
-                  .toLowerCase();
-              final comingUp = sorted.length > 1
-                  ? sorted.sublist(1)
-                  : _buildDummyComingUp(
-                      dummyFallback,
-                      excludeId: featuredId,
-                      excludeTitle: featuredTitle,
-                    );
-
-              if (!_seededDefaultReminder && comingUp.isNotEmpty) {
-                _seededDefaultReminder = true;
-                final firstId = _asInt(comingUp.first['id']);
-                if (firstId > 0) _remindedEventIds.add(firstId);
-              }
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeroSection(featured, eventsSnap, now),
-                  const SizedBox(height: 16),
-                  _buildProgressCard(tapoutAlert),
-                  const SizedBox(height: 22),
-                  Row(
+              final today =
+                  (eventsSnap.data ?? const <Map<String, dynamic>>[]).where((
+                    e,
+                  ) {
+                    final dt = _parseDate(e['event_date']);
+                    return dt != null && _isSameDay(dt, now);
+                  }).toList()..sort(
+                    (a, b) =>
+                        _parseDate(a['event_date'])!
+                            .compareTo(_parseDate(b['event_date'])!),
+                  );
+              final scansToday = scans
+                  .where((r) => _isSameDay(_parseDate(r['attended_at'])!, now))
+                  .toList();
+              final event =
+                  today
+                      .where((e) => eventCheckedInAt(e, scansToday) != null)
+                      .lastOrNull ??
+                  today
+                      .where((e) => !_parseDate(e['event_date'])!.isBefore(now))
+                      .firstOrNull ??
+                  today.lastOrNull;
+              final scan = event == null
+                  ? null
+                  : eventCheckedInAt(event, scansToday);
+              return FeaturedEventHeroCard(
+                badgeLabel: 'Today',
+                title:
+                    event?['title']?.toString() ??
+                    (eventsSnap.hasError
+                        ? 'Schedule unavailable'
+                        : eventsSnap.connectionState == ConnectionState.waiting
+                        ? 'Loading events...'
+                        : 'No campus events scheduled today.'),
+                location: event == null
+                    ? 'View calendar'
+                    : (event['location'] ?? 'SMCTI Campus').toString(),
+                timeCaption: event == null
+                    ? ''
+                    : scan != null
+                    ? 'Checked in at ${_formatTime(scan.toLocal())}'
+                    : 'Starts at ${_formatTime(_parseDate(event['event_date'])!)}',
+                isLive: scan != null,
+                onTap: event == null
+                    ? () => _selectTab(1)
+                    : () => _openEventDetail(event),
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          _heading('My activity card'),
+          const SizedBox(height: 8),
+          _buildProgressCard(),
+          if (alerts.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _heading('Needs attention'),
+            for (final alert in alerts)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: CupertinoButton(
+                  color: CupertinoColors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  alignment: Alignment.centerLeft,
+                  onPressed: () => showCupertinoDialog<void>(
+                    context: context,
+                    builder: (context) => CupertinoAlertDialog(
+                      title: Text(alert.title),
+                      content: Text(
+                        [
+                          if (alert.eventTitle?.isNotEmpty == true)
+                            alert.eventTitle!,
+                          if (alert.message.isNotEmpty) alert.message,
+                          'Contact the event organizer about your attendance record.',
+                        ].join('\n\n'),
+                      ),
+                      actions: [
+                        CupertinoDialogAction(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Done'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      const Expanded(
-                        child: Text(
-                          'Coming up',
-                          style: TextStyle(
-                            color: kHomeInk,
-                            fontSize: 21,
-                            height: 1.2,
-                            letterSpacing: -0.4,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      SvgPicture.asset(
+                        'assets/icons/home_tapout.svg',
+                        width: 34,
+                        height: 34,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              alert.title,
+                              style: const TextStyle(
+                                color: kHomeInk,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _tapoutSubtitle(alert),
+                              style: const TextStyle(
+                                color: kHomeSecondary,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      CupertinoButton(
-                        minimumSize: const Size(44, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        onPressed: () => _selectTab(1),
-                        child: const Text(
-                          'See all',
-                          style: TextStyle(
-                            color: kHomeBlue,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
+                      const SizedBox(width: 8),
+                      SvgPicture.asset(
+                        'assets/icons/profile_chevron.svg',
+                        width: 16,
+                        height: 16,
+                        excludeFromSemantics: true,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  _buildComingUpCard(comingUp, eventsSnap),
-                ],
-              );
-            },
+                ),
+              ),
+          ],
+          if (recentScans.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _heading('Recent activity'),
+            const SizedBox(height: 8),
+            _buildRecentActivityCard(recentScans, now),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentActivityCard(
+    List<Map<String, dynamic>> scans,
+    DateTime now,
+  ) {
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: CupertinoColors.white,
+        shape: RoundedSuperellipseBorder(borderRadius: kHomeCardRadius),
+        shadows: kHomeCardShadow,
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: kHomeCardRadius,
+        child: Column(
+          children: [
+            for (var i = 0; i < scans.length; i++) ...[
+              if (i > 0)
+                const Padding(
+                  padding: EdgeInsets.only(left: 62),
+                  child: SizedBox(
+                    height: 1,
+                    width: double.infinity,
+                    child: ColoredBox(color: kHomeSeparator),
+                  ),
+                ),
+              _buildRecentActivityRow(scans[i], now),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentActivityRow(Map<String, dynamic> scan, DateTime now) {
+    final rawTitle = (scan['event_title'] ?? '').toString().trim();
+    final title = rawTitle.isEmpty ? 'Campus Event' : rawTitle;
+    final dt = _parseDate(scan['attended_at'])!;
+    final isLate = scan['status'] == 'late';
+    final subtitle =
+        '${_formatShortDate(dt, now)} · ${_formatTime(dt)}${isLate ? ' · Late' : ''}';
+
+    return CupertinoButton(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      borderRadius: BorderRadius.zero,
+      alignment: Alignment.centerLeft,
+      onPressed: _openAttendanceHistory,
+      child: Row(
+        children: [
+          SvgPicture.asset(
+            'assets/icons/home_check_in.svg',
+            width: 34,
+            height: 34,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: kHomeInk,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: kHomeSecondary, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SvgPicture.asset(
+            'assets/icons/profile_chevron.svg',
+            width: 16,
+            height: 16,
+            excludeFromSemantics: true,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildHeroSection(
-    Map<String, dynamic>? featured,
-    AsyncSnapshot<List<Map<String, dynamic>>> snap,
-    DateTime now,
-  ) {
-    if (featured == null) {
-      final loading = snap.connectionState == ConnectionState.waiting;
-      return FeaturedEventHeroCard(
-        badgeLabel: loading ? 'Loading' : 'Campus life',
-        title: loading ? 'Checking events…' : 'No active events today',
-        location: snap.hasError
-            ? 'Pull down to refresh your schedule'
-            : 'St. Mary’s College of Tagum',
-        timeCaption: snap.hasError
-            ? 'Unable to reach event schedule'
-            : 'Check back soon for upcoming campus events',
-        isLive: false,
-      );
-    }
+  Widget _heading(String title) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: const TextStyle(
+        fontSize: 21,
+        fontWeight: FontWeight.w700,
+        color: kHomeInk,
+      ),
+    ),
+  );
 
-    final title = (featured['title'] ?? 'Campus Event').toString();
-    final location = (featured['location'] ?? 'SMCTI Campus').toString();
-    final dt = _parseDate(featured['event_date']);
-    final isToday = dt != null && _isSameDay(dt, now);
-    final isLive = featured['is_active'] == true || isToday;
-    final timeCaption = dt != null
-        ? (isToday ? 'Starts at ${_formatTime(dt)}' : _formatEventSchedule(dt))
-        : '${_asInt(featured['points'])} activity pts';
-
-    return FeaturedEventHeroCard(
-      badgeLabel: isLive ? 'Happening now' : 'Featured event',
-      title: title,
-      location: location,
-      timeCaption: timeCaption,
-      isLive: isLive,
-      onTap: () => _openEventDetail(featured),
-    );
-  }
-
-  Widget _buildProgressCard(Announcement? tapoutAlert) {
+  Widget _buildProgressCard() {
     return FutureBuilder<Map<String, dynamic>>(
       future: _totalsFuture,
       builder: (context, snapshot) {
         final totals = snapshot.data ?? const <String, dynamic>{};
         final attended = _asInt(totals['total_events_attended']);
-        final points = _asInt(totals['total_points']);
         final target = math.max(20, attended);
-
-        final hasAlert = tapoutAlert != null;
-        final pointsLabel = points == 1
-            ? '1 activity point earned'
-            : '$points activity points earned';
         final subtitle = snapshot.hasError
             ? 'Unable to load attendance totals'
-            : tapoutAlert != null
-            ? _tapoutSubtitle(tapoutAlert)
-            : pointsLabel;
+            : snapshot.connectionState == ConnectionState.waiting
+            ? 'Loading progress...'
+            : '${target - attended} to go · Open card';
 
         return Semantics(
           button: true,
@@ -469,8 +615,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     AttendanceProgressRing(
                       completed: attended,
                       total: target,
-                      hasWarning: hasAlert || attended < target,
-                      hasAlert: hasAlert,
+                      hasWarning: false,
+                      hasAlert: false,
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -478,7 +624,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '$attended of $target signed',
+                            snapshot.hasData
+                                ? '$attended of $target signed'
+                                : 'Attendance progress',
                             style: const TextStyle(
                               color: kHomeInk,
                               fontSize: 18,
@@ -493,14 +641,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: hasAlert || snapshot.hasError
+                              color: snapshot.hasError
                                   ? kHomeAlertRed
                                   : kHomeSecondary,
                               fontSize: 14,
                               height: 1.3,
-                              fontWeight: hasAlert
-                                  ? FontWeight.w500
-                                  : FontWeight.w400,
+                              fontWeight: FontWeight.w400,
                               letterSpacing: -0.15,
                             ),
                           ),
@@ -521,67 +667,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildComingUpCard(
-    List<Map<String, dynamic>> comingUp,
-    AsyncSnapshot<List<Map<String, dynamic>>> snap,
-  ) {
-    final visible = comingUp.take(3).toList();
-    return DecoratedBox(
-      decoration: const ShapeDecoration(
-        color: CupertinoColors.white,
-        shape: RoundedSuperellipseBorder(borderRadius: kHomeCardRadius),
-        shadows: kHomeCardShadow,
-      ),
-      child: ClipRSuperellipse(
-        borderRadius: kHomeCardRadius,
-        child: visible.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 20,
-                ),
-                child: Text(
-                  snap.connectionState == ConnectionState.waiting
-                      ? 'Loading upcoming events…'
-                      : snap.hasError
-                      ? 'Could not load upcoming events. Pull down to retry.'
-                      : 'No more upcoming events scheduled yet.',
-                  style: const TextStyle(
-                    color: kHomeSecondary,
-                    fontSize: 14.5,
-                    height: 1.35,
-                  ),
-                ),
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < visible.length; i++) ...[
-                    if (i > 0)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 18),
-                        child: SizedBox(
-                          height: 0.75,
-                          width: double.infinity,
-                          child: ColoredBox(color: kHomeSeparator),
-                        ),
-                      ),
-                    _UpcomingEventRow(
-                      event: visible[i],
-                      reminded: _remindedEventIds.contains(
-                        _asInt(visible[i]['id']),
-                      ),
-                      onToggleReminder: () =>
-                          _toggleReminder(_asInt(visible[i]['id'])),
-                      onTap: () => _openEventDetail(visible[i]),
-                    ),
-                  ],
-                ],
-              ),
-      ),
     );
   }
 
@@ -696,180 +781,6 @@ class _HeaderIconButton extends StatelessWidget {
   }
 }
 
-class _UpcomingEventRow extends StatelessWidget {
-  const _UpcomingEventRow({
-    required this.event,
-    required this.reminded,
-    required this.onToggleReminder,
-    required this.onTap,
-  });
-
-  final Map<String, dynamic> event;
-  final bool reminded;
-  final VoidCallback onToggleReminder;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = (event['title'] ?? 'Campus Event').toString();
-    final type = (event['event_type'] ?? title).toString();
-    final dt = _parseDate(event['event_date']);
-    final schedule = dt != null
-        ? _formatEventSchedule(dt)
-        : (event['location'] ?? 'Schedule TBA').toString();
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: kHomeTileBg,
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: SizedBox.square(
-                dimension: 46,
-                child: Center(
-                  child: SvgPicture.asset(
-                    _upcomingSvgAssetFor(type, title),
-                    width: 24,
-                    height: 24,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: kHomeInk,
-                      fontSize: 16,
-                      height: 1.2,
-                      letterSpacing: -0.25,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    schedule,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: kHomeSecondary,
-                      fontSize: 13.5,
-                      height: 1.25,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            CupertinoButton(
-              minimumSize: const Size(44, 44),
-              padding: EdgeInsets.zero,
-              onPressed: onToggleReminder,
-              child: Semantics(
-                toggled: reminded,
-                label: reminded
-                    ? 'Remove reminder for $title'
-                    : 'Set reminder for $title',
-                child: SvgPicture.asset(
-                  reminded
-                      ? 'assets/icons/event_bell_active.svg'
-                      : 'assets/icons/event_bell.svg',
-                  width: 22,
-                  height: 22,
-                  excludeFromSemantics: true,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-List<Map<String, dynamic>> _sortEventsForHome(
-  List<Map<String, dynamic>> events,
-  DateTime now,
-) {
-  final copy = List<Map<String, dynamic>>.from(events);
-  final todayStart = DateTime(now.year, now.month, now.day);
-  copy.sort((a, b) {
-    final da = _parseDate(a['event_date']);
-    final db = _parseDate(b['event_date']);
-    if (da == null && db == null) return 0;
-    if (da == null) return 1;
-    if (db == null) return -1;
-    final aCurrentOrFuture = !da.isBefore(todayStart);
-    final bCurrentOrFuture = !db.isBefore(todayStart);
-    if (aCurrentOrFuture != bCurrentOrFuture) {
-      return aCurrentOrFuture ? -1 : 1;
-    }
-    return aCurrentOrFuture ? da.compareTo(db) : db.compareTo(da);
-  });
-  return copy;
-}
-
-List<Map<String, dynamic>> _buildDummyComingUp(
-  List<Map<String, dynamic>> dummies, {
-  required int excludeId,
-  required String excludeTitle,
-}) {
-  if (dummies.isEmpty) return const [];
-  const preferredOrder = [9003, 9005, 9004];
-  final filtered = dummies.where((e) {
-    final id = _asInt(e['id']);
-    final title = (e['title'] ?? '').toString().trim().toLowerCase();
-    return id != excludeId && (excludeTitle.isEmpty || title != excludeTitle);
-  }).toList();
-  filtered.sort((a, b) {
-    final ia = preferredOrder.indexOf(_asInt(a['id']));
-    final ib = preferredOrder.indexOf(_asInt(b['id']));
-    if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
-    if (ia >= 0) return -1;
-    if (ib >= 0) return 1;
-    return 0;
-  });
-  return filtered.take(3).toList();
-}
-
-String _upcomingSvgAssetFor(String type, String title) {
-  final text = '$type $title'.toLowerCase();
-  if (text.contains('career') ||
-      text.contains('job') ||
-      text.contains('business') ||
-      text.contains('fair')) {
-    return 'assets/icons/event_briefcase.svg';
-  }
-  if (text.contains('research') ||
-      text.contains('science') ||
-      text.contains('colloquium') ||
-      text.contains('lab')) {
-    return 'assets/icons/alert_flask.svg';
-  }
-  if (text.contains('sport') ||
-      text.contains('basketball') ||
-      text.contains('volleyball') ||
-      text.contains('intramural')) {
-    return 'assets/icons/event_basketball.svg';
-  }
-  return 'assets/icons/event_calendar.svg';
-}
-
 String _firstName(String fullName) {
   final trimmed = fullName.trim();
   if (trimmed.isEmpty) return 'Marian';
@@ -926,7 +837,6 @@ const _weekdays = [
   'Saturday',
   'Sunday',
 ];
-const _shortWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
   'January',
   'February',
@@ -941,26 +851,15 @@ const _months = [
   'November',
   'December',
 ];
-const _shortMonths = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 String _formatHeaderDate(DateTime dt) =>
     '${_weekdays[dt.weekday - 1]}, ${dt.day} ${_months[dt.month - 1]}';
 
-String _formatEventSchedule(DateTime dt) =>
-    '${_shortWeekdays[dt.weekday - 1]} ${dt.day} ${_shortMonths[dt.month - 1]}, ${_formatTime(dt)}';
+String _formatShortDate(DateTime dt, DateTime now) {
+  final month = _months[dt.month - 1].substring(0, 3);
+  return dt.year == now.year
+      ? '${dt.day} $month'
+      : '${dt.day} $month ${dt.year}';
+}
 
 String _formatTime(DateTime dt) {
   final period = dt.hour >= 12 ? 'PM' : 'AM';

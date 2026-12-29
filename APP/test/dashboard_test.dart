@@ -142,13 +142,13 @@ void main() {
 
     expect(find.text('Hi, Juan'), findsOneWidget);
     expect(find.text('Saturday, 12 December'), findsOneWidget);
-    expect(find.text('Happening now'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     expect(find.text('Foundation Day'), findsOneWidget);
     expect(find.text('SMCT Gymnasium, Gate 2'), findsOneWidget);
     expect(find.text('17 of 20 signed'), findsOneWidget);
     expect(find.text('Leadership Summit has no tap-out'), findsOneWidget);
-    expect(find.text('Career Fair 2026'), findsOneWidget);
-    expect(find.text('Research Colloquium'), findsOneWidget);
+    expect(find.text('Career Fair 2026'), findsNothing);
+    expect(find.text('Research Colloquium'), findsNothing);
 
     // Explicitly verify neither Tap ID control is rendered.
     expect(find.textContaining('Tap ID'), findsNothing);
@@ -220,28 +220,104 @@ void main() {
     },
   );
 
+  testWidgets('Home shows today only', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          student: student,
+          api: _SingleEventHomeApi(),
+          now: DateTime(2026, 12, 12, 7, 38),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nutrition Month'), findsNWidgets(2));
+    expect(find.text('Checked in at 7:35 AM'), findsOneWidget);
+    expect(find.text('Recent activity'), findsOneWidget);
+    expect(find.text('12 Dec · 7:35 AM'), findsOneWidget);
+    expect(find.textContaining('Last check-in:'), findsNothing);
+    expect(find.text('Career Fair 2026'), findsNothing);
+    expect(find.text('Research Colloquium'), findsNothing);
+    expect(find.text('Basketball Finals'), findsNothing);
+    expect(find.text('No more upcoming events scheduled yet.'), findsNothing);
+  });
+
+  testWidgets('Quiet day keeps calendar and activity card accessible', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          student: student,
+          api: _SingleEventHomeApi(),
+          now: DateTime(2026, 12, 13),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No campus events scheduled today.'), findsOneWidget);
+    expect(find.text('My activity card'), findsOneWidget);
+    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.text('Recent activity'), findsOneWidget);
+    expect(find.text('Nutrition Month'), findsOneWidget);
+    expect(find.text('12 Dec · 7:35 AM'), findsOneWidget);
+    final demo = find.text('Demo · Missing tap-out');
+    await tester.ensureVisible(demo);
+    await tester.pumpAndSettle();
+    await tester.tap(demo);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('This example shows a check-in'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View calendar'));
+    await tester.tap(find.text('View calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+  });
+
   testWidgets(
-    'Home Coming up shows dummy upcoming events when only one live event exists',
+    'Recent activity shows up to three latest check-ins and opens activity card',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-
       await tester.pumpWidget(
         MaterialApp(
           home: DashboardScreen(
             student: student,
-            api: _SingleEventHomeApi(),
-            now: DateTime(2026, 12, 12, 7, 38),
+            api: _RecentActivityHomeApi(),
+            now: DateTime(2026, 12, 13),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Recent activity'), findsOneWidget);
+      expect(find.textContaining('Last check-in:'), findsNothing);
       expect(find.text('Nutrition Month'), findsOneWidget);
-      expect(find.text('Career Fair 2026'), findsOneWidget);
-      expect(find.text('Research Colloquium'), findsOneWidget);
-      expect(find.text('Basketball Finals'), findsOneWidget);
-      expect(find.text('No more upcoming events scheduled yet.'), findsNothing);
+      expect(find.text('12 Dec · 7:35 AM'), findsOneWidget);
+      expect(find.text('Buwan ng Wika'), findsOneWidget);
+      expect(find.text('28 Aug · 9:15 AM · Late'), findsOneWidget);
+      expect(find.text('Student Assembly'), findsOneWidget);
+      expect(find.text('31 Jul · 1:04 PM'), findsOneWidget);
+      expect(find.text('Orientation Day'), findsNothing);
+      expect(find.text('Missed Convocation'), findsNothing);
+
+      final row = find.text('Nutrition Month');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('Activity card'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }
@@ -266,7 +342,62 @@ class _ActivityCardApi extends _FakeHomeApi {
   ];
 }
 
+class _RecentActivityHomeApi extends _FakeHomeApi {
+  @override
+  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
+      [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getActiveEvents() async => [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getAttendanceHistory(
+    int studentId,
+  ) async => [
+    {
+      'event_title': 'Student Assembly',
+      'attended_at': '2026-07-31T13:04:00',
+      'status': 'present',
+    },
+    {
+      'event_title': 'Orientation Day',
+      'attended_at': '2026-06-15T08:00:00',
+      'status': 'present',
+    },
+    {
+      'event_title': 'Nutrition Month',
+      'attended_at': '2026-12-12T07:35:00',
+      'status': 'present',
+    },
+    {
+      'event_title': 'Missed Convocation',
+      'attended_at': '2026-11-10T10:00:00',
+      'status': 'absent',
+    },
+    {
+      'event_title': 'Buwan ng Wika',
+      'attended_at': '2026-08-28T09:15:00',
+      'status': 'late',
+    },
+  ];
+}
+
 class _SingleEventHomeApi extends _FakeHomeApi {
+  @override
+  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
+      [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getAttendanceHistory(
+    int studentId,
+  ) async => [
+    {
+      'event_id': 101,
+      'event_title': 'Nutrition Month',
+      'attended_at': '2026-12-12T07:35:00',
+      'status': 'present',
+    },
+  ];
   @override
   Future<List<Map<String, dynamic>>> getActiveEvents() async => [
     {

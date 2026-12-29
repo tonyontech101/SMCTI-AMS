@@ -173,14 +173,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EventDetailScreen), findsNothing);
 
-    // Home tab: coming-up event row opens EventDetailScreen.
-    await tester.tap(find.text('Career Fair 2026'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EventDetailScreen), findsOneWidget);
-
-    await tester.tap(find.bySemanticsLabel('Back'));
-    await tester.pumpAndSettle();
-
     // Events tab: tapping an event card opens EventDetailScreen.
     await tester.tap(find.text('Events'));
     await tester.pumpAndSettle();

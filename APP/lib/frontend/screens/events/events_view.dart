@@ -186,10 +186,6 @@ class _EventsViewState extends State<EventsView> {
                       'assets/icons/event_search.svg',
                       width: 24,
                       height: 24,
-                      colorFilter: ColorFilter.mode(
-                        _searchOpen ? kHomeBlue : kHomeInk,
-                        BlendMode.srcIn,
-                      ),
                       excludeFromSemantics: true,
                     ),
                   ),
@@ -208,12 +204,6 @@ class _EventsViewState extends State<EventsView> {
                           'assets/icons/event_sliders.svg',
                           width: 24,
                           height: 24,
-                          colorFilter: ColorFilter.mode(
-                            _statusFilter != EventStatusFilter.all
-                                ? kHomeBlue
-                                : kHomeInk,
-                            BlendMode.srcIn,
-                          ),
                           excludeFromSemantics: true,
                         ),
                         if (_statusFilter != EventStatusFilter.all)
@@ -358,11 +348,7 @@ class _EventsViewState extends State<EventsView> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _DateRail(
-            date: dt,
-            visible: showDate,
-            highlighted: isToday,
-          ),
+          _DateRail(date: dt, visible: showDate, highlighted: isToday),
           const SizedBox(width: 10),
           Expanded(
             child: _StandardTimelineCard(
@@ -447,10 +433,7 @@ class _CategoryChip extends StatelessWidget {
 }
 
 class _FeaturedSectionHeader extends StatelessWidget {
-  const _FeaturedSectionHeader({
-    required this.title,
-    required this.monthLabel,
-  });
+  const _FeaturedSectionHeader({required this.title, required this.monthLabel});
 
   final String title;
   final String monthLabel;
@@ -860,27 +843,14 @@ class _StandardTimelineCard extends StatelessWidget {
           shadows: kHomeCardShadow,
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+          padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: kHomeTileBg,
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: SizedBox.square(
-                  dimension: 46,
-                  child: Center(
-                    child: SvgPicture.asset(
-                      iconAsset,
-                      width: 24,
-                      height: 24,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                ),
+              SvgPicture.asset(
+                iconAsset,
+                width: 28,
+                height: 28,
+                excludeFromSemantics: true,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -979,24 +949,11 @@ class _EmptyEventsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: kHomeTileBg,
-                    shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: SizedBox.square(
-                    dimension: 46,
-                    child: Center(
-                      child: SvgPicture.asset(
-                        'assets/icons/event_calendar.svg',
-                        width: 24,
-                        height: 24,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  ),
+                SvgPicture.asset(
+                  'assets/icons/event_calendar.svg',
+                  width: 28,
+                  height: 28,
+                  excludeFromSemantics: true,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
