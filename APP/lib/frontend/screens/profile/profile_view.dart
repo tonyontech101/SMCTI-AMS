@@ -27,8 +27,10 @@ class ProfileView extends StatefulWidget {
     required this.onOpenAttendance,
     required this.onOpenFeedback,
     required this.onLogout,
+    this.alertSettings = const AlertSettings(),
+    this.onSaveAlertSettings,
+    this.onSaveStudentProfile,
     this.onStudentChanged,
-    this.now,
   });
 
   final Student student;
@@ -38,18 +40,16 @@ class ProfileView extends StatefulWidget {
   final VoidCallback onOpenAttendance;
   final VoidCallback onOpenFeedback;
   final VoidCallback onLogout;
+  final AlertSettings alertSettings;
+  final Future<void> Function(AlertSettings next)? onSaveAlertSettings;
+  final SaveStudentProfileCallback? onSaveStudentProfile;
   final ValueChanged<Student>? onStudentChanged;
-  final DateTime? now;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
 }
 
 class _ProfileViewState extends State<ProfileView> {
-  // ponytail: alert preference toggles are local UI state until a backend
-  // notification-preferences endpoint exists.
-  AlertSettings _alertSettings = const AlertSettings();
-
   String get _attendanceSummary =>
       '${widget.attendedCount} of ${math.max(widget.targetCount, widget.attendedCount)}';
 
@@ -71,7 +71,7 @@ class _ProfileViewState extends State<ProfileView> {
       CupertinoPageRoute<Student>(
         builder: (_) => StudentInformationScreen(
           student: widget.student,
-          now: widget.now,
+          onSaveStudent: widget.onSaveStudentProfile,
           onStudentChanged: widget.onStudentChanged,
           onOpenAttendance: widget.onOpenAttendance,
         ),
@@ -139,10 +139,8 @@ class _ProfileViewState extends State<ProfileView> {
     Navigator.of(context).push(
       CupertinoPageRoute<AlertSettings>(
         builder: (_) => AlertSettingsScreen(
-          initialSettings: _alertSettings,
-          onChanged: (next) {
-            if (mounted) setState(() => _alertSettings = next);
-          },
+          initialSettings: widget.alertSettings,
+          onSave: widget.onSaveAlertSettings,
         ),
       ),
     );

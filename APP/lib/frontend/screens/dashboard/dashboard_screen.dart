@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material, RefreshIndicator;
 
+import '../../../backend/models/alert_settings.dart';
 import '../../../backend/models/announcement.dart';
 import '../../../backend/models/student.dart';
 import '../../../backend/services/app_api.dart';
@@ -45,15 +46,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Future<Set<int>> _remindersFuture;
   late Future<Set<int>> _registrationsFuture;
   late Future<Set<String>> _readAlertsFuture;
+  late Future<AlertSettings> _alertSettingsFuture;
   late final AppLifecycleListener _lifecycle;
 
   int _remindersVersion = 0;
   int _registrationsVersion = 0;
   int _readAlertsVersion = 0;
+  int _alertSettingsVersion = 0;
   late int _tabIndex = widget.initialTab;
   final Set<int> _remindedEventIds = <int>{};
   final Set<int> _registeredEventIds = <int>{};
   final Set<String> _readAlertIds = <String>{};
+  AlertSettings _alertSettings = const AlertSettings();
 
   StudentPortalApi get _api => widget.api ?? AppApi.instance;
 
@@ -89,6 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final remindersVersion = ++_remindersVersion;
     final registrationsVersion = ++_registrationsVersion;
     final readAlertsVersion = ++_readAlertsVersion;
+    final alertSettingsVersion = ++_alertSettingsVersion;
     _totalsFuture = _api.getStudentTotals(_student.id);
     _eventsFuture = _api.getActiveEvents();
     _attendanceFuture = _api.getAttendanceHistory(_student.id);
@@ -126,6 +131,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           });
         })
         .catchError((_) {});
+    _alertSettingsFuture = _api.getAlertSettings(_student.id);
+    _alertSettingsFuture
+        .then((settings) {
+          if (!mounted || alertSettingsVersion != _alertSettingsVersion) return;
+          setState(() => _alertSettings = settings);
+        })
+        .catchError((_) {});
   }
 
   Future<void> _refresh() async {
@@ -138,7 +150,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _remindersFuture.catchError((_) => const <int>{}),
       _registrationsFuture.catchError((_) => const <int>{}),
       _readAlertsFuture.catchError((_) => const <String>{}),
+      _alertSettingsFuture.catchError((_) => _alertSettings),
     ]);
+  }
+
+  Future<void> _saveAlertSettings(AlertSettings next) async {
+    final previous = _alertSettings;
+    final version = ++_alertSettingsVersion;
+    setState(() => _alertSettings = next);
+    try {
+      await _api.saveAlertSettings(studentId: _student.id, settings: next);
+    } catch (_) {
+      if (mounted && version == _alertSettingsVersion) {
+        setState(() => _alertSettings = previous);
+      }
+      rethrow;
+    }
+  }
+
+  Future<Student> _saveStudentProfile({
+    required String fullName,
+    String? programCode,
+    String? yearLevel,
+    String? semester,
+    String? schoolYear,
+    String? religion,
+  }) async {
+    final previousProgram = _student.programCode;
+    final updated = await _api.updateStudentProfile(
+      studentId: _student.id,
+      fullName: fullName,
+      programCode: programCode,
+      yearLevel: yearLevel,
+      semester: semester,
+      schoolYear: schoolYear,
+      religion: religion,
+    );
+    if (mounted) {
+      setState(() {
+        _student = updated;
+        if (previousProgram != updated.programCode) _loadAnnouncements();
+      });
+    }
+    return updated;
   }
 
   Future<void> _markAlertsRead(Iterable<String> keys) async {
@@ -250,11 +304,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openAttendanceHistory() {
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) => AttendanceHistoryScreen(
-          student: _student,
-          api: _api,
-          now: widget.now,
-        ),
+        builder: (_) => AttendanceHistoryScreen(student: _student, api: _api),
       ),
     );
   }
@@ -262,7 +312,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openFeedback() {
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) => FeedbackScreen(student: _student),
+        builder: (_) => FeedbackScreen(student: _student, api: _api),
       ),
     );
   }
@@ -851,7 +901,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           student: _student,
           attendedCount: attended,
           targetCount: target,
-          now: widget.now,
+          alertSettings: _alertSettings,
+          onSaveAlertSettings: _saveAlertSettings,
+          onSaveStudentProfile: _saveStudentProfile,
           onStudentChanged: (updated) => setState(() => _student = updated),
           onRefresh: _refresh,
           onOpenAttendance: _openAttendanceHistory,

@@ -9,11 +9,35 @@ import 'package:smcti_event_app/frontend/screens/login/login_screen.dart';
 import 'helpers/fake_portal_api.dart';
 
 class _FakeProfileApi extends FakePortalApi {
+  final List<Map<String, dynamic>> submittedFeedback = [];
+
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 18,
     'total_points': 46,
   };
+
+  @override
+  Future<List<Map<String, dynamic>>> getActiveEvents() async => [
+    {'id': 42, 'title': 'Campus Tech Summit'},
+  ];
+
+  @override
+  Future<void> submitFeedback({
+    required int eventId,
+    required int studentId,
+    required String type,
+    required String message,
+    int? rating,
+  }) async {
+    submittedFeedback.add({
+      'event_id': eventId,
+      'student_id': studentId,
+      'type': type,
+      'message': message,
+      'rating': rating,
+    });
+  }
 }
 
 void main() {
@@ -174,6 +198,58 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Help and ICT support opens FeedbackScreen wired to injected API and submits feedback',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final api = _FakeProfileApi();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 12, 10),
+            initialTab: 3,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('profile-help-support-row')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send feedback or report an issue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Feedback / Report'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Campus Tech Summit').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextField),
+        'Great check-in experience!',
+      );
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+
+      expect(api.submittedFeedback, [
+        {
+          'event_id': 42,
+          'student_id': 1,
+          'type': 'feedback',
+          'message': 'Great check-in experience!',
+          'rating': 5,
+        },
+      ]);
+      expect(find.text('Feedback submitted.'), findsOneWidget);
     },
   );
 }

@@ -17,10 +17,12 @@ class AlertSettingsScreen extends StatefulWidget {
     super.key,
     this.initialSettings = const AlertSettings(),
     this.onChanged,
+    this.onSave,
   });
 
   final AlertSettings initialSettings;
   final ValueChanged<AlertSettings>? onChanged;
+  final Future<void> Function(AlertSettings next)? onSave;
 
   @override
   State<AlertSettingsScreen> createState() => _AlertSettingsScreenState();
@@ -28,10 +30,28 @@ class AlertSettingsScreen extends StatefulWidget {
 
 class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
   late AlertSettings _settings = widget.initialSettings;
+  int _saveSeq = 0;
+  String? _errorMessage;
 
-  void _update(AlertSettings next) {
-    setState(() => _settings = next);
+  Future<void> _update(AlertSettings next) async {
+    final previous = _settings;
+    final seq = ++_saveSeq;
+    setState(() {
+      _settings = next;
+      _errorMessage = null;
+    });
     widget.onChanged?.call(next);
+    if (widget.onSave == null) return;
+    try {
+      await widget.onSave!(next);
+    } catch (_) {
+      if (!mounted || seq != _saveSeq) return;
+      setState(() {
+        _settings = previous;
+        _errorMessage = 'Could not save alert settings. Please try again.';
+      });
+      widget.onChanged?.call(previous);
+    }
   }
 
   void _toggleReminder(AlertReminderLead lead) {
@@ -89,6 +109,36 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                       ),
                     ),
                   ),
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        key: const Key('alert-settings-error-banner'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        decoration: const ShapeDecoration(
+                          color: Color(0xFFFEF2F2),
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(14)),
+                            side: BorderSide(color: Color(0xFFFECACA)),
+                          ),
+                        ),
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(
+                            color: kHomeAlertRed,
+                            fontSize: 13.5,
+                            height: 1.3,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   _GroupedCard(
                     children: [

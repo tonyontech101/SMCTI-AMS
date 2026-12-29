@@ -8,6 +8,15 @@ import '../dashboard/home_widgets.dart';
 
 const _kPressedHighlight = Color(0xFFF2F4FA);
 
+typedef SaveStudentProfileCallback = Future<Student> Function({
+  required String fullName,
+  String? programCode,
+  String? yearLevel,
+  String? semester,
+  String? schoolYear,
+  String? religion,
+});
+
 /// Apple HIG inset-grouped Student information screen with custom SVG icons.
 ///
 /// Shares the same 6 fields (`Student name`, `ID number`, `Religion`,
@@ -17,13 +26,13 @@ class StudentInformationScreen extends StatefulWidget {
   const StudentInformationScreen({
     super.key,
     required this.student,
-    this.now,
+    this.onSaveStudent,
     this.onStudentChanged,
     this.onOpenAttendance,
   });
 
   final Student student;
-  final DateTime? now;
+  final SaveStudentProfileCallback? onSaveStudent;
   final ValueChanged<Student>? onStudentChanged;
   final VoidCallback? onOpenAttendance;
 
@@ -35,9 +44,10 @@ class StudentInformationScreen extends StatefulWidget {
 class _StudentInformationScreenState extends State<StudentInformationScreen> {
   late Student _student = widget.student;
   bool _editing = false;
+  bool _saving = false;
+  String? _errorMessage;
 
   late final TextEditingController _nameController;
-  late final TextEditingController _idController;
   late final TextEditingController _religionController;
   late final TextEditingController _courseController;
   late final TextEditingController _semesterController;
@@ -47,7 +57,6 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: _student.fullName);
-    _idController = TextEditingController(text: _student.studentNo);
     _religionController = TextEditingController(
       text: _student.resolvedReligion,
     );
@@ -61,7 +70,6 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _idController.dispose();
     _religionController.dispose();
     _courseController.dispose();
     _semesterController.dispose();
@@ -71,46 +79,91 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
 
   void _syncControllersFromStudent() {
     _nameController.text = _student.fullName;
-    _idController.text = _student.studentNo;
     _religionController.text = _student.resolvedReligion;
     _courseController.text = _student.courseAndYear;
     _semesterController.text = _student.resolvedSemester;
     _syController.text = _student.resolvedSchoolYear;
   }
 
-  void _toggleEdit() {
+  Future<void> _toggleEdit() async {
+    if (_saving) return;
     HapticFeedback.selectionClick();
     if (!_editing) {
       _syncControllersFromStudent();
-      setState(() => _editing = true);
+      setState(() {
+        _editing = true;
+        _errorMessage = null;
+      });
       return;
     }
+    await _saveEdits();
+  }
 
+  Future<bool> _saveEdits() async {
+    if (_saving) return false;
     FocusScope.of(context).unfocus();
     final name = _nameController.text.trim();
-    final idNo = _idController.text.trim();
     final religion = _religionController.text.trim();
     final courseRaw = _courseController.text.trim();
     final semester = _semesterController.text.trim();
     final sy = _syController.text.trim();
 
     final (programCode, yearLevel) = _parseCourseAndYear(courseRaw);
+    final fullName = name.isNotEmpty ? name : _student.fullName;
+    final nextProgramCode = programCode ?? _student.programCode;
+    final nextYearLevel = yearLevel ?? _student.yearLevel;
+    final nextSemester = semester;
+    final nextSchoolYear = sy;
+    final nextReligion = religion;
+
+    if (widget.onSaveStudent != null) {
+      setState(() {
+        _saving = true;
+        _errorMessage = null;
+      });
+      try {
+        final updated = await widget.onSaveStudent!(
+          fullName: fullName,
+          programCode: nextProgramCode,
+          yearLevel: nextYearLevel,
+          semester: nextSemester,
+          schoolYear: nextSchoolYear,
+          religion: nextReligion,
+        );
+        if (!mounted) return false;
+        setState(() {
+          _student = updated;
+          _editing = false;
+          _saving = false;
+        });
+        widget.onStudentChanged?.call(updated);
+        return true;
+      } catch (_) {
+        if (!mounted) return false;
+        setState(() {
+          _saving = false;
+          _errorMessage =
+              'Could not save student information. Please try again.';
+        });
+        return false;
+      }
+    }
 
     final updated = _student.copyWith(
-      fullName: name.isNotEmpty ? name : _student.fullName,
-      studentNo: idNo.isNotEmpty ? idNo : _student.studentNo,
-      programCode: programCode ?? _student.programCode,
-      yearLevel: yearLevel ?? _student.yearLevel,
-      semester: semester.isNotEmpty ? semester : _student.semester,
-      schoolYear: sy.isNotEmpty ? sy : _student.schoolYear,
-      religion: religion.isNotEmpty ? religion : _student.religion,
+      fullName: fullName,
+      programCode: nextProgramCode,
+      yearLevel: nextYearLevel,
+      semester: nextSemester,
+      schoolYear: nextSchoolYear,
+      religion: nextReligion,
     );
-
     setState(() {
       _student = updated;
       _editing = false;
+      _errorMessage = null;
     });
     widget.onStudentChanged?.call(updated);
+    return true;
   }
 
   (String?, String?) _parseCourseAndYear(String raw) {
@@ -164,19 +217,27 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                       children: [
                         _CircularBackButton(
                           key: const Key('student-info-back-button'),
-                          onPressed: () {
-                            if (_editing) _toggleEdit();
-                            Navigator.of(context).maybePop(_student);
-                          },
+                          onPressed: _saving
+                              ? null
+                              : () async {
+                                  if (_editing) {
+                                    final ok = await _saveEdits();
+                                    if (ok && context.mounted) {
+                                      Navigator.of(context).maybePop(_student);
+                                    }
+                                  } else {
+                                    Navigator.of(context).maybePop(_student);
+                                  }
+                                },
                         ),
                         const Spacer(),
                         CupertinoButton(
                           key: const Key('student-info-edit-button'),
                           minimumSize: const Size(44, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 10),
-                          onPressed: _toggleEdit,
+                          onPressed: _saving ? null : _toggleEdit,
                           child: Text(
-                            _editing ? 'Done' : 'Edit',
+                            _saving ? 'Saving…' : (_editing ? 'Done' : 'Edit'),
                             style: const TextStyle(
                               color: kHomeBlue,
                               fontSize: 16,
@@ -207,6 +268,38 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                             ),
                           ),
                         ),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 12),
+                          Semantics(
+                            liveRegion: true,
+                            child: Container(
+                              key: const Key('student-info-error-banner'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              decoration: const ShapeDecoration(
+                                color: Color(0xFFFEF2F2),
+                                shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(14),
+                                  ),
+                                  side: BorderSide(color: Color(0xFFFECACA)),
+                                ),
+                              ),
+                              child: Text(
+                                _errorMessage!,
+                                style: const TextStyle(
+                                  color: kHomeAlertRed,
+                                  fontSize: 13.5,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         _StudentIdentityHeaderCard(
                           name: _student.fullName,
@@ -230,9 +323,8 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                               label: 'ID number',
                               value: _student.studentNo,
                               tabular: true,
-                              editing: _editing,
-                              controller: _idController,
-                              fieldKey: const Key('student-info-id-field'),
+                              editing: false,
+                              dimmed: _editing,
                             ),
                             _DetailRow(
                               iconAsset: 'assets/icons/info_religion.svg',
@@ -287,10 +379,18 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                             children: [
                               _AttendanceLinkRow(
                                 key: const Key('student-info-attendance-row'),
-                                onTap: () {
-                                  if (_editing) _toggleEdit();
-                                  widget.onOpenAttendance!();
-                                },
+                                onTap: _saving
+                                    ? null
+                                    : () async {
+                                        if (_editing) {
+                                          final ok = await _saveEdits();
+                                          if (ok && mounted) {
+                                            widget.onOpenAttendance!();
+                                          }
+                                        } else {
+                                          widget.onOpenAttendance!();
+                                        }
+                                      },
                               ),
                             ],
                           ),
@@ -323,7 +423,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
 class _CircularBackButton extends StatelessWidget {
   const _CircularBackButton({super.key, required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -530,23 +630,25 @@ class _DetailRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.editing,
-    required this.controller,
-    required this.fieldKey,
+    this.controller,
+    this.fieldKey,
     this.tabular = false,
+    this.dimmed = false,
   });
 
   final String iconAsset;
   final String label;
   final String value;
   final bool editing;
-  final TextEditingController controller;
-  final Key fieldKey;
+  final TextEditingController? controller;
+  final Key? fieldKey;
   final bool tabular;
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
     final valueStyle = TextStyle(
-      color: kHomeInk,
+      color: dimmed ? kHomeSecondary : kHomeInk,
       fontSize: 16,
       height: 1.25,
       fontWeight: FontWeight.w600,
@@ -587,7 +689,7 @@ class _DetailRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  if (editing)
+                  if (editing && controller != null)
                     CupertinoTextField.borderless(
                       key: fieldKey,
                       controller: controller,
@@ -605,7 +707,7 @@ class _DetailRow extends StatelessWidget {
       ),
     );
 
-    if (editing) return row;
+    if (editing && controller != null) return row;
     return Semantics(
       label: '$label: $value',
       excludeSemantics: true,
@@ -617,7 +719,7 @@ class _DetailRow extends StatelessWidget {
 class _AttendanceLinkRow extends StatefulWidget {
   const _AttendanceLinkRow({super.key, required this.onTap});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   State<_AttendanceLinkRow> createState() => _AttendanceLinkRowState();
@@ -633,18 +735,22 @@ class _AttendanceLinkRowState extends State<_AttendanceLinkRow> {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
     return Semantics(
       button: true,
+      enabled: enabled,
       label: 'View attendance activity card',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onTap();
-        },
+        onTapDown: enabled ? (_) => _setPressed(true) : null,
+        onTapUp: enabled ? (_) => _setPressed(false) : null,
+        onTapCancel: enabled ? () => _setPressed(false) : null,
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                widget.onTap!();
+              }
+            : null,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           color: _pressed ? _kPressedHighlight : CupertinoColors.transparent,

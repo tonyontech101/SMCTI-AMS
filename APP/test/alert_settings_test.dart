@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,11 +11,42 @@ import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart
 import 'helpers/fake_portal_api.dart';
 
 class _FakeAlertSettingsApi extends FakePortalApi {
+  _FakeAlertSettingsApi({
+    AlertSettings initialSettings = const AlertSettings(),
+    this.failSave = false,
+    this.getSettingsCompleter,
+  }) {
+    alertSettings = initialSettings;
+  }
+
+  final bool failSave;
+  final Completer<AlertSettings>? getSettingsCompleter;
+  int saveCalls = 0;
+
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 18,
     'total_points': 46,
   };
+
+  @override
+  Future<AlertSettings> getAlertSettings(int studentId) {
+    final completer = getSettingsCompleter;
+    if (completer != null) return completer.future;
+    return super.getAlertSettings(studentId);
+  }
+
+  @override
+  Future<void> saveAlertSettings({
+    required int studentId,
+    required AlertSettings settings,
+  }) async {
+    saveCalls++;
+    if (failSave) {
+      throw Exception('db write error: permission denied');
+    }
+    await super.saveAlertSettings(studentId: studentId, settings: settings);
+  }
 }
 
 const _student = Student(
@@ -25,11 +58,13 @@ const _student = Student(
   yearLevel: '3rd year',
 );
 
-Future<void> _openAlertSettings(
+Future<_FakeAlertSettingsApi> _openAlertSettings(
   WidgetTester tester, {
   required Size size,
   double scale = 1.0,
+  _FakeAlertSettingsApi? api,
 }) async {
+  final portalApi = api ?? _FakeAlertSettingsApi();
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
@@ -43,19 +78,21 @@ Future<void> _openAlertSettings(
         ),
         child: DashboardScreen(
           student: _student,
-          api: _FakeAlertSettingsApi(),
+          api: portalApi,
           now: DateTime(2026, 12, 12, 12, 11),
           initialTab: 3,
         ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
   await tester.ensureVisible(
     find.byKey(const Key('profile-alert-settings-row')),
   );
   await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
   await tester.pumpAndSettle();
+  return portalApi;
 }
 
 void main() {
@@ -186,6 +223,115 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('reminder-check-3_hours')), findsOneWidget);
       expect(find.byKey(const Key('reminder-check-1_day')), findsNothing);
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Alert settings loads pre-configured settings from API and persists toggles',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final api = _FakeAlertSettingsApi(
+        initialSettings: const AlertSettings(
+          quietHours: true,
+          reminderLeads: {AlertReminderLead.threeHours},
+        ),
+      );
+      await _openAlertSettings(tester, size: const Size(390, 844), api: api);
+
+      final quietSwitch = find.byKey(const Key('alert-quiet-switch'));
+      expect(find.byKey(const Key('reminder-check-3_hours')), findsOneWidget);
+      expect(find.byKey(const Key('reminder-check-1_day')), findsNothing);
+      expect(find.byKey(const Key('reminder-check-1_hour')), findsNothing);
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+
+      await tester.tap(find.text('15 minutes before'));
+      await tester.pumpAndSettle();
+      expect(api.saveCalls, 1);
+      expect(api.alertSettings.reminderLeads, {
+        AlertReminderLead.threeHours,
+        AlertReminderLead.fifteenMinutes,
+      });
+
+      await tester.ensureVisible(quietSwitch);
+      await tester.tap(quietSwitch);
+      await tester.pumpAndSettle();
+      expect(api.saveCalls, 2);
+      expect(api.alertSettings.quietHours, isFalse);
+
+      await tester.tap(find.byKey(const Key('alert-settings-back-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('reminder-check-15_minutes')),
+        findsOneWidget,
+      );
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Alert settings reverts toggle and shows safe error banner when save fails',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final api = _FakeAlertSettingsApi(failSave: true);
+      await _openAlertSettings(tester, size: const Size(390, 844), api: api);
+
+      final quietSwitch = find.byKey(const Key('alert-quiet-switch'));
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
+
+      await tester.ensureVisible(quietSwitch);
+      await tester.tap(quietSwitch);
+      await tester.pumpAndSettle();
+
+      expect(api.saveCalls, 1);
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
+      expect(
+        find.byKey(const Key('alert-settings-error-banner')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Could not save alert settings. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('permission denied'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'In-flight getAlertSettings resolving after toggle does not overwrite user change',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final completer = Completer<AlertSettings>();
+      final api = _FakeAlertSettingsApi(getSettingsCompleter: completer);
+      await _openAlertSettings(tester, size: const Size(390, 844), api: api);
+
+      final quietSwitch = find.byKey(const Key('alert-quiet-switch'));
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
+
+      await tester.ensureVisible(quietSwitch);
+      await tester.tap(quietSwitch);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+
+      // Stale initial read resolves with quietHours: false after user toggled it ON.
+      completer.complete(const AlertSettings(quietHours: false));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+
+      await tester.tap(find.byKey(const Key('alert-settings-back-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
+      await tester.pumpAndSettle();
       expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
     },
   );

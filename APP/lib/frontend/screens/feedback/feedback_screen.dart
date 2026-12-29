@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../backend/models/student.dart';
 import '../../../backend/services/app_api.dart';
+import '../../../backend/services/student_portal_api.dart';
 
 class FeedbackScreen extends StatefulWidget {
   final Student student;
-  const FeedbackScreen({super.key, required this.student});
+  final StudentPortalApi? api;
+  const FeedbackScreen({super.key, required this.student, this.api});
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -21,10 +23,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   int _rating = 5;
   bool _submitting = false;
 
+  StudentPortalApi get _api => widget.api ?? AppApi.instance;
+
   @override
   void initState() {
     super.initState();
-    _eventsFuture = AppApi.instance.getActiveEvents();
+    _eventsFuture = _api.getActiveEvents();
   }
 
   @override
@@ -50,7 +54,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     setState(() => _submitting = true);
     try {
-      await AppApi.instance.submitFeedback(
+      await _api.submitFeedback(
         eventId: _selectedEventId!,
         studentId: widget.student.id,
         type: _type,
@@ -67,10 +71,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
         ),
       );
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Submit failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not submit feedback. Please try again.'),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -87,10 +94,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(
+            return const Center(
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Error: ${snapshot.error}'),
+                padding: EdgeInsets.all(16),
+                child: Text('Could not load events. Please try again.'),
               ),
             );
           }
