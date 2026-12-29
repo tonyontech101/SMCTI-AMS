@@ -37,6 +37,12 @@ begin
   -- Support pgcrypto installed in either public or Supabase's extensions schema.
   perform set_config('search_path', 'public, extensions, auth', true);
 
+  -- Clear demo RFID UIDs atomically before reassigning so migrating from the
+  -- legacy WEB/backend/demo_seed.sql mapping never hits students_rfid_uid_key.
+  update public.students
+  set rfid_uid = null
+  where student_no in ('C240901', 'C230902', 'C220903');
+
   for rec in
     select *
     from (values

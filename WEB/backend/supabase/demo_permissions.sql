@@ -9,7 +9,7 @@ returns integer
 language sql
 stable
 security definer
-set search_path = public, auth
+set search_path = public
 as $$
   select id from public.students where auth_user_id = auth.uid() limit 1;
 $$;

@@ -130,7 +130,7 @@ returns integer
 language sql
 stable
 security definer
-set search_path = public, auth
+set search_path = public
 as $$
   select id from public.students where auth_user_id = auth.uid() limit 1;
 $$;
@@ -138,7 +138,7 @@ $$;
 create or replace function public.protect_student_immutable_fields()
 returns trigger
 language plpgsql
-set search_path = public, auth
+set search_path = public
 as $$
 begin
   if auth.role() = 'authenticated' then
