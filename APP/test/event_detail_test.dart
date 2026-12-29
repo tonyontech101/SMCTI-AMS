@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +66,22 @@ class _FailingMutationApi extends _StubPortalApi {
   }) async {
     throw Exception('network error');
   }
+}
+
+class _ControlledReadApi extends _StubPortalApi {
+  _ControlledReadApi({
+    required this.remindersFuture,
+    required this.registrationsFuture,
+  });
+
+  final Future<Set<int>> remindersFuture;
+  final Future<Set<int>> registrationsFuture;
+
+  @override
+  Future<Set<int>> getEventReminders(int studentId) => remindersFuture;
+
+  @override
+  Future<Set<int>> getEventRegistrations(int studentId) => registrationsFuture;
 }
 
 void main() {
@@ -394,6 +412,57 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Set reminder'), findsOneWidget);
       expect(api.eventReminders, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'In-flight reminders and registrations reads resolving after toggles do not overwrite state',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final remindersCompleter = Completer<Set<int>>();
+      final registrationsCompleter = Completer<Set<int>>();
+      final api = _ControlledReadApi(
+        remindersFuture: remindersCompleter.future,
+        registrationsFuture: registrationsCompleter.future,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 7, 38),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Foundation Day'));
+      await tester.pumpAndSettle();
+
+      // Toggle both while initial reads are still in flight.
+      await tester.tap(find.byKey(const Key('event-detail-register-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('event-detail-reminder-button')));
+      await tester.pumpAndSettle();
+      expect(api.eventRegistrations, contains(1));
+      expect(api.eventReminders, contains(1));
+
+      // Stale snapshots resolve empty after mutations already persisted.
+      remindersCompleter.complete(const <int>{});
+      registrationsCompleter.complete(const <int>{});
+      await tester.pumpAndSettle();
+
+      // Close and reopen: DashboardScreen state must still reflect both toggles.
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Foundation Day'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Registered'), findsOneWidget);
+      expect(find.bySemanticsLabel('Remove reminder'), findsOneWidget);
     },
   );
 }

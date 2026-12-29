@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
@@ -306,6 +308,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    'In-flight getEventReminders read resolving after toggle does not overwrite reminder',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final completer = Completer<Set<int>>();
+      final api = _ControlledRemindersEventsApi(completer.future);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // User toggles reminder while initial getEventReminders read is still in flight.
+      await tester.tap(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+      expect(api.eventReminders, contains(3));
+
+      // Older server snapshot resolves afterwards without event 3.
+      completer.complete(const <int>{});
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+    },
+  );
+
   test('isEventCheckedIn ignores dummy is_checked_in flag and relies on attendanceHistory', () {
     const event = <String, dynamic>{
       'id': 99,
@@ -342,4 +387,13 @@ class _EmptyEventsApi extends _FakeEventsApi {
   Future<List<Map<String, dynamic>>> getAttendanceHistory(
     int studentId,
   ) async => const [];
+}
+
+class _ControlledRemindersEventsApi extends _FakeEventsApi {
+  _ControlledRemindersEventsApi(this._remindersFuture);
+
+  final Future<Set<int>> _remindersFuture;
+
+  @override
+  Future<Set<int>> getEventReminders(int studentId) => _remindersFuture;
 }

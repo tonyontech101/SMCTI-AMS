@@ -47,7 +47,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Future<Set<int>> _registrationsFuture;
   late final AppLifecycleListener _lifecycle;
 
-  int _loadVersion = 0;
+  int _remindersVersion = 0;
+  int _registrationsVersion = 0;
   late int _tabIndex = widget.initialTab;
   final Set<int> _remindedEventIds = <int>{};
   final Set<int> _registeredEventIds = <int>{};
@@ -84,7 +85,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _load() {
-    final version = ++_loadVersion;
+    final remindersVersion = ++_remindersVersion;
+    final registrationsVersion = ++_registrationsVersion;
     _totalsFuture = _api.getStudentTotals(_student.id);
     _eventsFuture = _api.getActiveEvents();
     _attendanceFuture = _api.getAttendanceHistory(_student.id);
@@ -92,7 +94,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _remindersFuture = _api.getEventReminders(_student.id);
     _remindersFuture
         .then((ids) {
-          if (!mounted || version != _loadVersion) return;
+          if (!mounted || remindersVersion != _remindersVersion) return;
           setState(() {
             _remindedEventIds
               ..clear()
@@ -103,7 +105,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _registrationsFuture = _api.getEventRegistrations(_student.id);
     _registrationsFuture
         .then((ids) {
-          if (!mounted || version != _loadVersion) return;
+          if (!mounted || registrationsVersion != _registrationsVersion) return;
           setState(() {
             _registeredEventIds
               ..clear()
@@ -132,6 +134,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _setReminder(int eventId, bool reminded) async {
+    ++_remindersVersion;
     final wasReminded = _remindedEventIds.contains(eventId);
     setState(() {
       if (reminded) {
@@ -161,6 +164,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _setRegistration(int eventId, bool registered) async {
+    ++_registrationsVersion;
     final wasRegistered = _registeredEventIds.contains(eventId);
     setState(() {
       if (registered) {
