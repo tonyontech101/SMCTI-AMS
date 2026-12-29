@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material, RefreshIndicator;
@@ -45,10 +44,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Future<List<Map<String, dynamic>>> _attendanceFuture;
   late Future<Set<int>> _remindersFuture;
   late Future<Set<int>> _registrationsFuture;
+  late Future<Set<String>> _readAlertsFuture;
   late final AppLifecycleListener _lifecycle;
 
   int _remindersVersion = 0;
   int _registrationsVersion = 0;
+  int _readAlertsVersion = 0;
   late int _tabIndex = widget.initialTab;
   final Set<int> _remindedEventIds = <int>{};
   final Set<int> _registeredEventIds = <int>{};
@@ -87,6 +88,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _load() {
     final remindersVersion = ++_remindersVersion;
     final registrationsVersion = ++_registrationsVersion;
+    final readAlertsVersion = ++_readAlertsVersion;
     _totalsFuture = _api.getStudentTotals(_student.id);
     _eventsFuture = _api.getActiveEvents();
     _attendanceFuture = _api.getAttendanceHistory(_student.id);
@@ -113,6 +115,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           });
         })
         .catchError((_) {});
+    _readAlertsFuture = _api.getReadAlertIds(_student.id);
+    _readAlertsFuture
+        .then((ids) {
+          if (!mounted || readAlertsVersion != _readAlertsVersion) return;
+          setState(() {
+            _readAlertIds
+              ..clear()
+              ..addAll(ids);
+          });
+        })
+        .catchError((_) {});
   }
 
   Future<void> _refresh() async {
@@ -124,7 +137,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _announcementsFuture.catchError((_) => const <Announcement>[]),
       _remindersFuture.catchError((_) => const <int>{}),
       _registrationsFuture.catchError((_) => const <int>{}),
+      _readAlertsFuture.catchError((_) => const <String>{}),
     ]);
+  }
+
+  Future<void> _markAlertsRead(Iterable<String> keys) async {
+    final toMark = keys
+        .map((k) => k.trim())
+        .where((k) => k.isNotEmpty && !_readAlertIds.contains(k))
+        .toSet();
+    if (toMark.isEmpty) return;
+    ++_readAlertsVersion;
+    setState(() => _readAlertIds.addAll(toMark));
+    try {
+      await _api.markAlertsRead(studentId: _student.id, alertKeys: toMark);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _readAlertIds.removeAll(toMark));
+      }
+    }
   }
 
   void _selectTab(int index) {
@@ -288,13 +319,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 final now = widget.now ?? DateTime.now();
                 final attendanceHistory =
                     attendanceSnap.data ?? const <Map<String, dynamic>>[];
-                final alertEntries = announcements.isEmpty
-                    ? buildDummyAlertEntries(now)
-                    : buildAlertEntries(
-                        announcements: announcements,
-                        attendanceHistory: attendanceHistory,
-                        now: now,
-                      );
+                final alertEntries = buildAlertEntries(
+                  announcements: announcements,
+                  attendanceHistory: attendanceHistory,
+                  now: now,
+                );
                 final hasUnreadAlerts = alertEntries.any(
                   (e) => e.defaultUnread && !_readAlertIds.contains(e.id),
                 );
@@ -310,10 +339,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             0 => _buildHomeTab(
                               announcements,
                               attendanceHistory,
-                              showDemo:
-                                  kDebugMode &&
-                                  announcementSnap.connectionState ==
-                                      ConnectionState.done,
                               hasUnreadAlerts: hasUnreadAlerts,
                             ),
                             1 => _buildEventsTab(attendanceHistory),
@@ -335,13 +360,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     attendanceSnap.hasError,
                                 now: now,
                                 onRefresh: _refresh,
-                                onMarkRead: (id) =>
-                                    setState(() => _readAlertIds.add(id)),
-                                onMarkAllRead: () => setState(() {
-                                  for (final e in alertEntries) {
-                                    _readAlertIds.add(e.id);
-                                  }
-                                }),
+                                onMarkRead: (id) => _markAlertsRead([id]),
+                                onMarkAllRead: () => _markAlertsRead(
+                                  alertEntries
+                                      .where(
+                                        (e) =>
+                                            e.defaultUnread &&
+                                            !_readAlertIds.contains(e.id),
+                                      )
+                                      .map((e) => e.id),
+                                ),
                               ),
                             ),
                             _ => _buildProfileTab(),
@@ -372,23 +400,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     List<Announcement> announcements,
     List<Map<String, dynamic>> history, {
     required bool hasUnreadAlerts,
-    required bool showDemo,
   }) {
     final now = widget.now ?? DateTime.now();
     final firstName = _firstName(_student.fullName);
     final initials = _initials(_student.fullName);
     final alerts = announcements.where((a) => a.type == 'tapout').toList();
-    if (showDemo && alerts.isEmpty) {
-      alerts.add(
-        Announcement(
-          type: 'tapout',
-          title: 'Demo · Missing tap-out',
-          eventTitle: 'Leadership Summit',
-          message: 'This example shows a check-in without a matching tap-out.',
-          publishedAt: now,
-        ),
-      );
-    }
     final scans =
         history
             .where(

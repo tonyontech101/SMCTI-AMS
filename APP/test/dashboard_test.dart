@@ -244,21 +244,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No campus events scheduled today.'), findsOneWidget);
     expect(find.text('My activity card'), findsOneWidget);
-    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.text('Needs attention'), findsNothing);
+    expect(find.text('Demo · Missing tap-out'), findsNothing);
     expect(find.text('Recent activity'), findsOneWidget);
     expect(find.text('Nutrition Month'), findsOneWidget);
     expect(find.text('12 Dec · 7:35 AM'), findsOneWidget);
-    final demo = find.text('Demo · Missing tap-out');
-    await tester.ensureVisible(demo);
-    await tester.pumpAndSettle();
-    await tester.tap(demo);
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('This example shows a check-in'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('View calendar'));
     await tester.tap(find.text('View calendar'));
     await tester.pumpAndSettle();
