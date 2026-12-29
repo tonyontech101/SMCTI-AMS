@@ -465,63 +465,76 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Concurrent failing alert settings saves both revert to last confirmed state',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+  for (final firstSucceeds in [true, false]) {
+    testWidgets(
+      'Failed second save restores confirmed settings (first succeeds: $firstSucceeds)',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final save1 = Completer<void>();
-      final save2 = Completer<void>();
-      final api = _FakeAlertSettingsApi(
-        initialSettings: const AlertSettings(
-          quietHours: false,
-          schoolMemos: true,
-        ),
-        onSaveAlertSettings: (call, _) =>
-            call == 1 ? save1.future : save2.future,
-      );
-      await _openAlertSettings(tester, size: const Size(390, 844), api: api);
+        final save1 = Completer<void>();
+        final save2 = Completer<void>();
+        final api = _FakeAlertSettingsApi(
+          initialSettings: const AlertSettings(
+            quietHours: false,
+            schoolMemos: true,
+          ),
+          onSaveAlertSettings: (call, _) =>
+              call == 1 ? save1.future : save2.future,
+        );
+        await _openAlertSettings(tester, size: const Size(390, 844), api: api);
 
-      final memosSwitch = find.byKey(const Key('alert-memos-switch'));
-      final quietSwitch = find.byKey(const Key('alert-quiet-switch'));
-      expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
-      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
+        final memosSwitch = find.byKey(const Key('alert-memos-switch'));
+        final quietSwitch = find.byKey(const Key('alert-quiet-switch'));
+        expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
+        expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
 
-      await tester.ensureVisible(quietSwitch);
-      await tester.tap(quietSwitch);
-      await tester.pump();
-      await tester.ensureVisible(memosSwitch);
-      await tester.tap(memosSwitch);
-      await tester.pump();
+        await tester.ensureVisible(quietSwitch);
+        await tester.tap(quietSwitch);
+        await tester.pump();
+        await tester.ensureVisible(memosSwitch);
+        await tester.tap(memosSwitch);
+        await tester.pump();
 
-      expect(api.saveCalls, 2);
-      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
-      expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isFalse);
+        expect(api.saveCalls, 1);
+        expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isTrue);
+        expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isFalse);
 
-      save1.completeError(Exception('first write failed'));
-      await tester.pump();
-      save2.completeError(Exception('second write failed'));
-      await tester.pumpAndSettle();
+        if (firstSucceeds) {
+          save1.complete();
+        } else {
+          save1.completeError(Exception('first write failed'));
+        }
+        await tester.pump();
+        expect(api.saveCalls, 2);
+        save2.completeError(Exception('second write failed'));
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
-      expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
-      expect(
-        find.byKey(const Key('alert-settings-error-banner')),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Could not save alert settings. Please try again.'),
-        findsOneWidget,
-      );
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.widget<CupertinoSwitch>(quietSwitch).value,
+          firstSucceeds,
+        );
+        expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
+        expect(
+          find.byKey(const Key('alert-settings-error-banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Could not save alert settings. Please try again.'),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byKey(const Key('alert-settings-back-button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<CupertinoSwitch>(quietSwitch).value, isFalse);
-      expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
-    },
-  );
+        await tester.tap(find.byKey(const Key('alert-settings-back-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('profile-alert-settings-row')));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<CupertinoSwitch>(quietSwitch).value,
+          firstSucceeds,
+        );
+        expect(tester.widget<CupertinoSwitch>(memosSwitch).value, isTrue);
+      },
+    );
+  }
 }

@@ -83,8 +83,8 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
     }
     try {
       await widget.onSave!(next);
-      if (!mounted || seq != _saveSeq) return;
-      _confirmedSettings = next;
+      // Dashboard persists snapshots in order, including intermediate successes.
+      if (mounted) _confirmedSettings = next;
     } catch (_) {
       if (!mounted || seq != _saveSeq) return;
       setState(() {

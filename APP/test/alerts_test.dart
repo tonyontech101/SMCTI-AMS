@@ -396,6 +396,39 @@ void main() {
     },
   );
 
+  testWidgets('Independent failed read batches both revert', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final completer = Completer<void>();
+    final api = _StaleFailMarkReadApi(completer.future);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          student: student,
+          api: api,
+          now: DateTime(2026, 12, 12, 8, 5),
+          initialTab: 2,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('unread-alert-dot')), findsNWidgets(2));
+
+    await tester.tap(find.text('Career Fair moved to Tuesday, 15 December'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('unread-alert-dot')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mark-all-read-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('unread-alert-dot')), findsNothing);
+    completer.completeError(Exception('both writes failed'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('unread-alert-dot')), findsNWidgets(2));
+  });
   testWidgets(
     'Stale failing markAlertsRead does not roll back newer reloaded read state',
     (tester) async {

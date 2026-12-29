@@ -351,6 +351,35 @@ void main() {
     },
   );
 
+  testWidgets('A failed reminder rolls back independently of another event', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final api = _StaleWriteEventsApi(reminderSaveFuture: pending.future);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          student: student,
+          api: api,
+          now: DateTime(2026, 12, 12, 8, 5),
+          initialTab: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    EventsView events() => tester.widget<EventsView>(find.byType(EventsView));
+    events().onToggleReminder(3);
+    events().onToggleReminder(4);
+    await tester.pumpAndSettle();
+    expect(events().remindedEventIds, unorderedEquals([3, 4]));
+    pending.completeError(Exception('write failed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(events().remindedEventIds, unorderedEquals([4]));
+    expect(api.eventReminders, unorderedEquals([4]));
+  });
+
   testWidgets(
     'Stale failing setEventReminder does not roll back newer reloaded reminder state',
     (tester) async {
@@ -514,7 +543,7 @@ class _StaleWriteEventsApi extends _FakeEventsApi {
     required bool reminded,
   }) async {
     final future = reminderSaveFuture;
-    if (future != null) {
+    if (future != null && eventId == 3) {
       await future;
     }
     await super.setEventReminder(

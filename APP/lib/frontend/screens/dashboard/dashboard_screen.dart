@@ -52,6 +52,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _remindersVersion = 0;
   int _registrationsVersion = 0;
   int _readAlertsVersion = 0;
+  final _pendingReminders = <int, int>{};
+  final _pendingRegistrations = <int, int>{};
+  int _readReload = 0;
+  Future<AlertSettings>? _pendingSettings;
   int _alertSettingsVersion = 0;
   late int _tabIndex = widget.initialTab;
   final Set<int> _remindedEventIds = <int>{};
@@ -95,7 +99,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final remindersVersion = ++_remindersVersion;
     final registrationsVersion = ++_registrationsVersion;
     final readAlertsVersion = ++_readAlertsVersion;
-    final alertSettingsVersion = ++_alertSettingsVersion;
+
     _totalsFuture = _api.getStudentTotals(_student.id);
     _eventsFuture = _api.getActiveEvents();
     _attendanceFuture = _api.getAttendanceHistory(_student.id);
@@ -105,6 +109,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .then((ids) {
           if (!mounted || remindersVersion != _remindersVersion) return;
           setState(() {
+            _pendingReminders.clear();
             _remindedEventIds
               ..clear()
               ..addAll(ids);
@@ -116,6 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .then((ids) {
           if (!mounted || registrationsVersion != _registrationsVersion) return;
           setState(() {
+            _pendingRegistrations.clear();
             _registeredEventIds
               ..clear()
               ..addAll(ids);
@@ -127,12 +133,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .then((ids) {
           if (!mounted || readAlertsVersion != _readAlertsVersion) return;
           setState(() {
+            _readReload++;
             _readAlertIds
               ..clear()
               ..addAll(ids);
           });
         })
         .catchError((_) {});
+    // A refresh during a write could return the pre-save preferences.
+    if (_pendingSettings != null) return;
+    final alertSettingsVersion = ++_alertSettingsVersion;
     _alertSettingsFuture = _api.getAlertSettings(_student.id);
     _alertSettingsFuture
         .then((settings) {
@@ -161,18 +171,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _saveAlertSettings(AlertSettings next) async {
+    // Each write replaces the full row. Send snapshots in tap order, even
+    // when the user closes the settings screen before a save completes.
+    final previous = _pendingSettings;
     final version = ++_alertSettingsVersion;
     setState(() => _alertSettings = next);
-    try {
+    Future<void> persist() async {
+      if (previous != null) await previous;
       await _api.saveAlertSettings(studentId: _student.id, settings: next);
-      if (mounted && version == _alertSettingsVersion) {
-        _confirmedAlertSettings = next;
-      }
+      _confirmedAlertSettings = next;
+    }
+
+    final save = persist();
+    _pendingSettings = save.then(
+      (_) => next,
+      onError: (Object _) => _confirmedAlertSettings,
+    );
+    try {
+      await save;
     } catch (_) {
       if (mounted && version == _alertSettingsVersion) {
         setState(() => _alertSettings = _confirmedAlertSettings);
       }
       rethrow;
+    } finally {
+      if (mounted && version == _alertSettingsVersion) {
+        setState(() => _pendingSettings = null);
+      }
     }
   }
 
@@ -209,12 +234,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .where((k) => k.isNotEmpty && !_readAlertIds.contains(k))
         .toSet();
     if (toMark.isEmpty) return;
-    final version = ++_readAlertsVersion;
+    ++_readAlertsVersion;
+    // Read batches are disjoint. Only a successful reload supersedes them.
+    final reload = _readReload;
     setState(() => _readAlertIds.addAll(toMark));
     try {
       await _api.markAlertsRead(studentId: _student.id, alertKeys: toMark);
     } catch (_) {
-      if (mounted && version == _readAlertsVersion) {
+      if (mounted && reload == _readReload) {
         setState(() => _readAlertIds.removeAll(toMark));
       }
     }
@@ -228,6 +255,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _setReminder(int eventId, bool reminded) async {
     final version = ++_remindersVersion;
+    _pendingReminders[eventId] = version;
     final wasReminded = _remindedEventIds.contains(eventId);
     setState(() {
       if (reminded) {
@@ -243,7 +271,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         reminded: reminded,
       );
     } catch (_) {
-      if (mounted && version == _remindersVersion) {
+      if (mounted && _pendingReminders[eventId] == version) {
         setState(() {
           if (wasReminded) {
             _remindedEventIds.add(eventId);
@@ -253,11 +281,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         });
       }
       rethrow;
+    } finally {
+      if (_pendingReminders[eventId] == version) {
+        _pendingReminders.remove(eventId);
+      }
     }
   }
 
   Future<void> _setRegistration(int eventId, bool registered) async {
     final version = ++_registrationsVersion;
+    _pendingRegistrations[eventId] = version;
     final wasRegistered = _registeredEventIds.contains(eventId);
     setState(() {
       if (registered) {
@@ -273,7 +306,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         registered: registered,
       );
     } catch (_) {
-      if (mounted && version == _registrationsVersion) {
+      if (mounted && _pendingRegistrations[eventId] == version) {
         setState(() {
           if (wasRegistered) {
             _registeredEventIds.add(eventId);
@@ -283,6 +316,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         });
       }
       rethrow;
+    } finally {
+      if (_pendingRegistrations[eventId] == version) {
+        _pendingRegistrations.remove(eventId);
+      }
     }
   }
 
@@ -910,7 +947,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           attendedCount: attended,
           targetCount: target,
           alertSettings: _alertSettings,
-          loadAlertSettings: _alertSettingsLoaded ? null : _alertSettingsFuture,
+          loadAlertSettings:
+              _pendingSettings ??
+              (_alertSettingsLoaded ? null : _alertSettingsFuture),
           onSaveAlertSettings: _saveAlertSettings,
           onSaveStudentProfile: _saveStudentProfile,
           onStudentChanged: (updated) => setState(() => _student = updated),
