@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
+import 'package:smcti_event_app/frontend/screens/events/events_view.dart';
 
 import 'helpers/fake_portal_api.dart';
 
@@ -216,7 +217,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Basketball Finals'), findsOneWidget);
 
-      // Toggle reminder on Basketball Finals.
+      // Toggle reminder on Basketball Finals and verify persistence call.
       final reminderBtn = find.bySemanticsLabel(
         'Set reminder for Basketball Finals',
       );
@@ -231,7 +232,7 @@ void main() {
   );
 
   testWidgets(
-    'Events screen shows rich dummy data across categories and months when API is empty',
+    'Events screen shows clean empty state with zero dummy data when API returns empty',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -249,61 +250,88 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Foundation Day Opening'), findsOneWidget);
-      expect(find.text('Checked in 7:42 AM'), findsOneWidget);
-      expect(find.text('Required'), findsOneWidget);
-      expect(find.text('December 2026'), findsOneWidget);
-
-      // Academic category has multiple dummy events including next month.
-      await tester.ensureVisible(find.text('Academic'));
-      await tester.tap(find.text('Academic'));
-      await tester.pumpAndSettle();
-      expect(find.text('Career Fair 2026'), findsOneWidget);
-      expect(find.text('Research Colloquium'), findsOneWidget);
-      expect(find.text('AI & Computing Symposium'), findsOneWidget);
-      expect(find.text('January 2027'), findsOneWidget);
-      expect(find.text('2nd semester'), findsOneWidget);
-
-      // Sports category has multiple dummy events.
-      await tester.ensureVisible(find.text('Sports'));
-      await tester.tap(find.text('Sports'));
-      await tester.pumpAndSettle();
-      expect(find.text('Basketball Finals'), findsOneWidget);
-      expect(find.text("Women's Volleyball Semifinals"), findsOneWidget);
-      expect(find.text('Intramurals Opening Parade'), findsOneWidget);
+      expect(find.text('No active events scheduled yet.'), findsOneWidget);
+      expect(find.text('Foundation Day Opening'), findsNothing);
+      expect(find.text('Career Fair 2026'), findsNothing);
+      expect(find.text('Basketball Finals'), findsNothing);
     },
   );
 
   testWidgets(
-    'Events screen keeps single live event and supplements with dummy schedule',
+    'Events screen loads pre-existing reminders and persists reminder toggles',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      final api = _FakeEventsApi()..eventReminders.add(4);
       await tester.pumpWidget(
         MaterialApp(
           home: DashboardScreen(
             student: student,
-            api: _SingleLiveEventApi(),
+            api: api,
             now: DateTime(2026, 12, 12, 8, 5),
             initialTab: 1,
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
 
-      // Live Supabase event stays visible alongside supplemented dummy events.
-      expect(find.text('Nutrition Month'), findsOneWidget);
-      expect(find.text('Career Fair 2026'), findsOneWidget);
+      // Pre-existing reminder loaded from API is active on initial render.
+      expect(
+        find.bySemanticsLabel('Remove reminder for Research Colloquium'),
+        findsOneWidget,
+      );
 
-      await tester.ensureVisible(find.text('Sports'));
-      await tester.tap(find.text('Sports'));
+      // Toggling reminder adds it to FakePortalApi.eventReminders.
+      await tester.tap(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Basketball Finals'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+      expect(api.eventReminders, containsAll([3, 4]));
+
+      // Toggling again removes it from FakePortalApi.eventReminders.
+      await tester.tap(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+      expect(api.eventReminders, isNot(contains(3)));
     },
   );
+
+  test('isEventCheckedIn ignores dummy is_checked_in flag and relies on attendanceHistory', () {
+    const event = <String, dynamic>{
+      'id': 99,
+      'title': 'Sample Event',
+      'is_checked_in': true,
+    };
+    expect(isEventCheckedIn(event, const []), isFalse);
+    expect(
+      isEventCheckedIn(event, const [
+        {'event_id': 99, 'status': 'absent'},
+      ]),
+      isFalse,
+    );
+    expect(
+      isEventCheckedIn(event, const [
+        {'event_id': 99, 'status': 'present'},
+      ]),
+      isTrue,
+    );
+    expect(
+      isEventCheckedIn(event, const [
+        {'event_title': ' sample event ', 'status': 'late'},
+      ]),
+      isTrue,
+    );
+  });
 }
 
 class _EmptyEventsApi extends _FakeEventsApi {
@@ -314,19 +342,4 @@ class _EmptyEventsApi extends _FakeEventsApi {
   Future<List<Map<String, dynamic>>> getAttendanceHistory(
     int studentId,
   ) async => const [];
-}
-
-class _SingleLiveEventApi extends _FakeEventsApi {
-  @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => [
-    {
-      'id': 101,
-      'title': 'Nutrition Month',
-      'event_type': 'Institutional',
-      'points': 1,
-      'event_date': '2026-12-12T08:00:00',
-      'location': 'SMCT Gymnasium',
-      'is_active': true,
-    },
-  ];
 }

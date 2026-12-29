@@ -43,10 +43,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late Future<List<Map<String, dynamic>>> _eventsFuture;
   late Future<List<Announcement>> _announcementsFuture;
   late Future<List<Map<String, dynamic>>> _attendanceFuture;
+  late Future<Set<int>> _remindersFuture;
+  late Future<Set<int>> _registrationsFuture;
   late final AppLifecycleListener _lifecycle;
 
+  int _loadVersion = 0;
   late int _tabIndex = widget.initialTab;
   final Set<int> _remindedEventIds = <int>{};
+  final Set<int> _registeredEventIds = <int>{};
   final Set<String> _readAlertIds = <String>{};
 
   StudentPortalApi get _api => widget.api ?? AppApi.instance;
@@ -80,10 +84,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _load() {
+    final version = ++_loadVersion;
     _totalsFuture = _api.getStudentTotals(_student.id);
     _eventsFuture = _api.getActiveEvents();
     _attendanceFuture = _api.getAttendanceHistory(_student.id);
     _loadAnnouncements();
+    _remindersFuture = _api.getEventReminders(_student.id);
+    _remindersFuture
+        .then((ids) {
+          if (!mounted || version != _loadVersion) return;
+          setState(() {
+            _remindedEventIds
+              ..clear()
+              ..addAll(ids);
+          });
+        })
+        .catchError((_) {});
+    _registrationsFuture = _api.getEventRegistrations(_student.id);
+    _registrationsFuture
+        .then((ids) {
+          if (!mounted || version != _loadVersion) return;
+          setState(() {
+            _registeredEventIds
+              ..clear()
+              ..addAll(ids);
+          });
+        })
+        .catchError((_) {});
   }
 
   Future<void> _refresh() async {
@@ -93,6 +120,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _eventsFuture.catchError((_) => const <Map<String, dynamic>>[]),
       _attendanceFuture.catchError((_) => const <Map<String, dynamic>>[]),
       _announcementsFuture.catchError((_) => const <Announcement>[]),
+      _remindersFuture.catchError((_) => const <int>{}),
+      _registrationsFuture.catchError((_) => const <int>{}),
     ]);
   }
 
@@ -102,15 +131,85 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _tabIndex = index);
   }
 
-  void _toggleReminder(int eventId) {
-    HapticFeedback.selectionClick();
+  Future<void> _setReminder(int eventId, bool reminded) async {
+    final wasReminded = _remindedEventIds.contains(eventId);
     setState(() {
-      if (_remindedEventIds.contains(eventId)) {
-        _remindedEventIds.remove(eventId);
-      } else {
+      if (reminded) {
         _remindedEventIds.add(eventId);
+      } else {
+        _remindedEventIds.remove(eventId);
       }
     });
+    try {
+      await _api.setEventReminder(
+        studentId: _student.id,
+        eventId: eventId,
+        reminded: reminded,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          if (wasReminded) {
+            _remindedEventIds.add(eventId);
+          } else {
+            _remindedEventIds.remove(eventId);
+          }
+        });
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _setRegistration(int eventId, bool registered) async {
+    final wasRegistered = _registeredEventIds.contains(eventId);
+    setState(() {
+      if (registered) {
+        _registeredEventIds.add(eventId);
+      } else {
+        _registeredEventIds.remove(eventId);
+      }
+    });
+    try {
+      await _api.setEventRegistration(
+        studentId: _student.id,
+        eventId: eventId,
+        registered: registered,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          if (wasRegistered) {
+            _registeredEventIds.add(eventId);
+          } else {
+            _registeredEventIds.remove(eventId);
+          }
+        });
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _toggleReminder(int eventId) async {
+    HapticFeedback.selectionClick();
+    final next = !_remindedEventIds.contains(eventId);
+    try {
+      await _setReminder(eventId, next);
+    } catch (_) {
+      if (!mounted) return;
+      showCupertinoDialog<void>(
+        context: context,
+        builder: (context) => CupertinoAlertDialog(
+          title: const Text('Reminder not updated'),
+          content: const Text('Could not update reminder. Please try again.'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   void _openAttendanceHistory() {
@@ -144,12 +243,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ponytail: the detail screen is static dummy content for now, so the
-  // tapped event is not passed through yet.
   void _openEventDetail(Map<String, dynamic> event) {
-    Navigator.of(
-      context,
-    ).push(CupertinoPageRoute<void>(builder: (_) => const EventDetailScreen()));
+    final eventId = _asInt(event['id']);
+    Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => EventDetailScreen(
+          event: event,
+          isRegistered: _registeredEventIds.contains(eventId),
+          isReminded: _remindedEventIds.contains(eventId),
+          onToggleRegister: eventId > 0
+              ? (registered) => _setRegistration(eventId, registered)
+              : null,
+          onToggleReminder: eventId > 0
+              ? (reminded) => _setReminder(eventId, reminded)
+              : null,
+        ),
+      ),
+    );
   }
 
   @override
@@ -694,10 +804,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final isLoading = snap.connectionState == ConnectionState.waiting;
         final events = isLoading
             ? const <Map<String, dynamic>>[]
-            : mergeDummyEventsIfSparse(
-                snap.data ?? const <Map<String, dynamic>>[],
-                now,
-              );
+            : (snap.data ?? const <Map<String, dynamic>>[]);
         return EventsView(
           events: events,
           attendanceHistory: attendanceHistory,

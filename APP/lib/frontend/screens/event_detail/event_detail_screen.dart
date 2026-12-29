@@ -4,16 +4,186 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material;
 
 import '../dashboard/home_widgets.dart';
+import '../events/events_view.dart';
 
 /// Event details opened from an event card on Home or Events.
-// ponytail: static dummy content until events carry tap windows, attire and
-// organizer; Register, reminder and share have no function yet.
-class EventDetailScreen extends StatelessWidget {
-  const EventDetailScreen({super.key});
+class EventDetailScreen extends StatefulWidget {
+  const EventDetailScreen({
+    super.key,
+    required this.event,
+    this.isRegistered = false,
+    this.isReminded = false,
+    this.onToggleRegister,
+    this.onToggleReminder,
+  });
+
+  final Map<String, dynamic> event;
+  final bool isRegistered;
+  final bool isReminded;
+  final Future<void> Function(bool registered)? onToggleRegister;
+  final Future<void> Function(bool reminded)? onToggleReminder;
+
+  @override
+  State<EventDetailScreen> createState() => _EventDetailScreenState();
+}
+
+class _EventDetailScreenState extends State<EventDetailScreen> {
+  late bool _registered = widget.isRegistered;
+  late bool _reminded = widget.isReminded;
+  bool _savingRegister = false;
+  bool _savingReminder = false;
+
+  @override
+  void didUpdateWidget(covariant EventDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isRegistered != widget.isRegistered && !_savingRegister) {
+      _registered = widget.isRegistered;
+    }
+    if (oldWidget.isReminded != widget.isReminded && !_savingReminder) {
+      _reminded = widget.isReminded;
+    }
+  }
+
+  Future<void> _showNotice({
+    required String title,
+    required String message,
+  }) async {
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleToggleRegister() async {
+    if (_savingRegister) return;
+    HapticFeedback.selectionClick();
+    final previous = _registered;
+    final next = !previous;
+    setState(() {
+      _registered = next;
+      _savingRegister = true;
+    });
+    try {
+      await widget.onToggleRegister?.call(next);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _registered = previous);
+      await _showNotice(
+        title: 'Registration not updated',
+        message: 'Could not update registration. Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _savingRegister = false);
+      }
+    }
+  }
+
+  Future<void> _handleToggleReminder() async {
+    if (_savingReminder) return;
+    HapticFeedback.selectionClick();
+    final previous = _reminded;
+    final next = !previous;
+    setState(() {
+      _reminded = next;
+      _savingReminder = true;
+    });
+    try {
+      await widget.onToggleReminder?.call(next);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _reminded = previous);
+      await _showNotice(
+        title: 'Reminder not updated',
+        message: 'Could not update reminder. Please try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _savingReminder = false);
+      }
+    }
+  }
+
+  Future<void> _handleShare() async {
+    HapticFeedback.selectionClick();
+    final event = widget.event;
+    final title = _eventTitle(event);
+    final eventDate = _parseDate(event['event_date']);
+    final location = _trimmedString(event['location']);
+    final summary = [
+      title,
+      if (eventDate != null) _formatDetailDate(eventDate),
+      if (location.isNotEmpty) location,
+    ].join('\n');
+
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) return;
+    await _showNotice(
+      title: 'Event details copied',
+      message: 'You can paste and share this event anywhere.',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final insets = MediaQuery.paddingOf(context);
+    final event = widget.event;
+    final title = _eventTitle(event);
+    final requiredEvent = isEventRequired(event);
+    final categoryLabel = eventCategoryFor(event).label;
+
+    final tapInStart = _parseDate(event['tap_in_start']);
+    final tapInCutoff = _parseDate(event['tap_in_cutoff']);
+    final tapOutStart = _parseDate(event['tap_out_start']);
+    final tapOutEnd = _parseDate(event['tap_out_end']);
+    final eventDate = _parseDate(event['event_date']);
+    final endTime = _parseDate(event['end_time']);
+    final hasTapCard =
+        tapInStart != null ||
+        tapInCutoff != null ||
+        tapOutStart != null ||
+        tapOutEnd != null ||
+        eventDate != null ||
+        endTime != null;
+
+    final tapInTime = tapInStart ?? eventDate;
+    final tapOutTime = tapOutStart ?? endTime;
+    final tapInCaption = tapInCutoff != null
+        ? 'Late after ${_formatShortClock(tapInCutoff)}'
+        : '';
+    final tapOutCaption =
+        tapOutEnd != null &&
+            (tapOutTime == null || !_isSameMinute(tapOutEnd, tapOutTime))
+        ? 'Closes at ${_formatShortClock(tapOutEnd)}'
+        : '';
+
+    final location = _trimmedString(event['location']);
+    final attire = _trimmedString(event['attire']);
+    final organizer = _trimmedString(event['organizer']);
+    final detailRows = [
+      if (eventDate != null)
+        (
+          'assets/icons/event_calendar.svg',
+          _formatDetailDate(eventDate),
+          'Date',
+        ),
+      if (location.isNotEmpty)
+        ('assets/icons/detail_location.svg', location, 'Venue'),
+      if (attire.isNotEmpty)
+        ('assets/icons/detail_attire.svg', attire, 'What to wear'),
+      if (organizer.isNotEmpty)
+        ('assets/icons/detail_organizer.svg', organizer, 'Organizer'),
+    ];
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: CupertinoColors.transparent,
@@ -29,18 +199,37 @@ class EventDetailScreen extends StatelessWidget {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  _Hero(topInset: insets.top),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _TapCard(),
-                        SizedBox(height: 12),
-                        _DetailsCard(),
-                      ],
-                    ),
+                  _Hero(
+                    topInset: insets.top,
+                    title: title,
+                    isRequired: requiredEvent,
+                    categoryLabel: categoryLabel,
+                    onShare: _handleShare,
                   ),
+                  if (hasTapCard || detailRows.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (hasTapCard)
+                            _TapCard(
+                              tapInTime: tapInTime != null
+                                  ? _formatTime(tapInTime)
+                                  : 'TBA',
+                              tapInCaption: tapInCaption,
+                              tapOutTime: tapOutTime != null
+                                  ? _formatTime(tapOutTime)
+                                  : 'TBA',
+                              tapOutCaption: tapOutCaption,
+                            ),
+                          if (hasTapCard && detailRows.isNotEmpty)
+                            const SizedBox(height: 12),
+                          if (detailRows.isNotEmpty)
+                            _DetailsCard(rows: detailRows),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -50,39 +239,67 @@ class EventDetailScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: CupertinoButton(
-                      color: kHomeBlue,
+                      key: const Key('event-detail-register-button'),
+                      color: _registered ? kHomeTileBg : kHomeBlue,
                       borderRadius: BorderRadius.circular(999),
                       minimumSize: const Size.fromHeight(54),
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      onPressed: () {},
-                      child: const Text(
-                        'Register',
-                        style: TextStyle(
-                          color: CupertinoColors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                        ),
+                      onPressed: _handleToggleRegister,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_registered) ...[
+                            SvgPicture.asset(
+                              'assets/icons/ui_check.svg',
+                              width: 17,
+                              height: 17,
+                              excludeFromSemantics: true,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              _registered ? 'Registered' : 'Register',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _registered
+                                    ? kHomeBlue
+                                    : CupertinoColors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   CupertinoButton(
+                    key: const Key('event-detail-reminder-button'),
                     minimumSize: const Size(54, 54),
                     padding: EdgeInsets.zero,
-                    onPressed: () {},
+                    onPressed: _handleToggleReminder,
                     child: Semantics(
-                      label: 'Set reminder',
+                      toggled: _reminded,
+                      button: true,
+                      label: _reminded ? 'Remove reminder' : 'Set reminder',
                       child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE7EBFE),
+                        decoration: BoxDecoration(
+                          color: _reminded
+                              ? const Color(0xFFD7DFFE)
+                              : const Color(0xFFE7EBFE),
                           shape: BoxShape.circle,
                         ),
                         child: SizedBox.square(
                           dimension: 54,
                           child: Center(
                             child: SvgPicture.asset(
-                              'assets/icons/detail_reminder_bell.svg',
+                              _reminded
+                                  ? 'assets/icons/event_bell_active.svg'
+                                  : 'assets/icons/detail_reminder_bell.svg',
                               width: 23,
                               height: 23,
                               excludeFromSemantics: true,
@@ -103,9 +320,19 @@ class EventDetailScreen extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.topInset});
+  const _Hero({
+    required this.topInset,
+    required this.title,
+    required this.isRequired,
+    required this.categoryLabel,
+    required this.onShare,
+  });
 
   final double topInset;
+  final String title;
+  final bool isRequired;
+  final String categoryLabel;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -152,15 +379,16 @@ class _Hero extends StatelessWidget {
                     ),
                     const Spacer(),
                     _RoundButton(
+                      buttonKey: const Key('event-detail-share-button'),
                       iconAsset: 'assets/icons/ui_share.svg',
                       label: 'Share',
-                      onPressed: () {},
+                      onPressed: onShare,
                     ),
                   ],
                 ),
                 const SizedBox(height: 150),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -168,24 +396,26 @@ class _Hero extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          _Chip(
-                            iconAsset: 'assets/icons/ui_alert_circle_fill.svg',
-                            background: Color(0xF5FDE8E8),
-                            foreground: kHomeAlertRed,
-                            label: 'Required',
-                          ),
+                          if (isRequired)
+                            const _Chip(
+                              iconAsset:
+                                  'assets/icons/ui_alert_circle_fill.svg',
+                              background: Color(0xF5FDE8E8),
+                              foreground: kHomeAlertRed,
+                              label: 'Required',
+                            ),
                           _Chip(
                             iconAsset: 'assets/icons/ui_flag_fill.svg',
-                            background: Color(0xF5EEF2FF),
+                            background: const Color(0xF5EEF2FF),
                             foreground: kHomeBlue,
-                            label: 'Institutional',
+                            label: categoryLabel,
                           ),
                         ],
                       ),
-                      SizedBox(height: 10),
+                      const SizedBox(height: 10),
                       Text(
-                        'Foundation Day 2026\nGrand Opening',
-                        style: TextStyle(
+                        title,
+                        style: const TextStyle(
                           color: CupertinoColors.white,
                           fontSize: 30,
                           height: 1.12,
@@ -207,11 +437,13 @@ class _Hero extends StatelessWidget {
 
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
+    this.buttonKey,
     required this.iconAsset,
     required this.label,
     required this.onPressed,
   });
 
+  final Key? buttonKey;
   final String iconAsset;
   final String label;
   final VoidCallback onPressed;
@@ -219,6 +451,7 @@ class _RoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CupertinoButton(
+      key: buttonKey,
       minimumSize: const Size(44, 44),
       padding: EdgeInsets.zero,
       onPressed: onPressed,
@@ -305,11 +538,21 @@ const _cardDecoration = ShapeDecoration(
 );
 
 class _TapCard extends StatelessWidget {
-  const _TapCard();
+  const _TapCard({
+    required this.tapInTime,
+    required this.tapInCaption,
+    required this.tapOutTime,
+    required this.tapOutCaption,
+  });
+
+  final String tapInTime;
+  final String tapInCaption;
+  final String tapOutTime;
+  final String tapOutCaption;
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
+    return DecoratedBox(
       decoration: _cardDecoration,
       child: IntrinsicHeight(
         child: Row(
@@ -319,11 +562,11 @@ class _TapCard extends StatelessWidget {
               child: _TapWindow(
                 iconAsset: 'assets/icons/detail_tap_in.svg',
                 label: 'Tap in',
-                time: '7:30 AM',
-                caption: 'Late after 8:00',
+                time: tapInTime,
+                caption: tapInCaption,
               ),
             ),
-            Padding(
+            const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: SizedBox(
                 width: 0.75,
@@ -334,8 +577,8 @@ class _TapCard extends StatelessWidget {
               child: _TapWindow(
                 iconAsset: 'assets/icons/detail_tap_out.svg',
                 label: 'Tap out',
-                time: '11:30 AM',
-                caption: 'Closes at 12:00',
+                time: tapOutTime,
+                caption: tapOutCaption,
               ),
             ),
           ],
@@ -397,11 +640,13 @@ class _TapWindow extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            caption,
-            style: const TextStyle(color: kHomeSecondary, fontSize: 13),
-          ),
+          if (caption.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              caption,
+              style: const TextStyle(color: kHomeSecondary, fontSize: 13),
+            ),
+          ],
         ],
       ),
     );
@@ -409,18 +654,9 @@ class _TapWindow extends StatelessWidget {
 }
 
 class _DetailsCard extends StatelessWidget {
-  const _DetailsCard();
+  const _DetailsCard({required this.rows});
 
-  static const _rows = [
-    ('assets/icons/event_calendar.svg', 'Saturday, 12 December', 'Date'),
-    ('assets/icons/detail_location.svg', 'SMCT Gymnasium, Gate 2', 'Venue'),
-    ('assets/icons/detail_attire.svg', 'Official SMCT uniform', 'What to wear'),
-    (
-      'assets/icons/detail_organizer.svg',
-      'Office of Student Affairs',
-      'Organizer',
-    ),
-  ];
+  final List<(String, String, String)> rows;
 
   @override
   Widget build(BuildContext context) {
@@ -428,7 +664,7 @@ class _DetailsCard extends StatelessWidget {
       decoration: _cardDecoration,
       child: Column(
         children: [
-          for (var i = 0; i < _rows.length; i++) ...[
+          for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
               const Padding(
                 padding: EdgeInsets.only(left: 52, right: 16),
@@ -443,7 +679,7 @@ class _DetailsCard extends StatelessWidget {
               child: Row(
                 children: [
                   SvgPicture.asset(
-                    _rows[i].$1,
+                    rows[i].$1,
                     width: 22,
                     height: 22,
                     excludeFromSemantics: true,
@@ -454,7 +690,7 @@ class _DetailsCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _rows[i].$2,
+                          rows[i].$2,
                           style: const TextStyle(
                             color: kHomeInk,
                             fontSize: 16,
@@ -465,7 +701,7 @@ class _DetailsCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _rows[i].$3,
+                          rows[i].$3,
                           style: const TextStyle(
                             color: kHomeSecondary,
                             fontSize: 13,
@@ -483,3 +719,63 @@ class _DetailsCard extends StatelessWidget {
     );
   }
 }
+
+String _eventTitle(Map<String, dynamic> event) {
+  final raw = (event['title'] ?? '').toString().trim();
+  return raw.isEmpty ? 'Campus Event' : raw;
+}
+
+String _trimmedString(dynamic value) => (value ?? '').toString().trim();
+
+DateTime? _parseDate(dynamic value) {
+  if (value == null) return null;
+  return DateTime.tryParse(value.toString())?.toLocal();
+}
+
+bool _isSameMinute(DateTime a, DateTime b) =>
+    a.year == b.year &&
+    a.month == b.month &&
+    a.day == b.day &&
+    a.hour == b.hour &&
+    a.minute == b.minute;
+
+String _formatTime(DateTime dt) {
+  final period = dt.hour >= 12 ? 'PM' : 'AM';
+  final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+  final minute = dt.minute.toString().padLeft(2, '0');
+  return '$hour:$minute $period';
+}
+
+String _formatShortClock(DateTime dt) {
+  final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+  final minute = dt.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
+}
+
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+String _formatDetailDate(DateTime dt) =>
+    '${_weekdays[dt.weekday - 1]}, ${dt.day} ${_months[dt.month - 1]}';
