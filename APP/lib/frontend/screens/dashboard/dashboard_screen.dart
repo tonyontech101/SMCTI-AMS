@@ -109,7 +109,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openAttendanceHistory() {
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) => AttendanceHistoryScreen(student: widget.student),
+        builder: (_) =>
+            AttendanceHistoryScreen(student: widget.student, api: _api),
       ),
     );
   }
@@ -183,26 +184,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               hasUnreadAlerts: hasUnreadAlerts,
                             ),
                             1 => _buildEventsTab(attendanceHistory),
-                            2 => AlertsView(
-                              entries: alertEntries,
-                              readIds: _readAlertIds,
-                              isLoading:
-                                  announcementSnap.connectionState ==
-                                      ConnectionState.waiting &&
-                                  attendanceSnap.connectionState ==
-                                      ConnectionState.waiting,
-                              hasError:
-                                  announcementSnap.hasError &&
-                                  attendanceSnap.hasError,
-                              now: now,
-                              onRefresh: _refresh,
-                              onMarkRead: (id) =>
-                                  setState(() => _readAlertIds.add(id)),
-                              onMarkAllRead: () => setState(() {
-                                for (final e in alertEntries) {
-                                  _readAlertIds.add(e.id);
-                                }
-                              }),
+                            2 => PopScope<void>(
+                              canPop: false,
+                              onPopInvokedWithResult: (didPop, _) {
+                                if (!didPop) _selectTab(0);
+                              },
+                              child: AlertsView(
+                                entries: alertEntries,
+                                readIds: _readAlertIds,
+                                isLoading:
+                                    announcementSnap.connectionState ==
+                                        ConnectionState.waiting &&
+                                    attendanceSnap.connectionState ==
+                                        ConnectionState.waiting,
+                                hasError:
+                                    announcementSnap.hasError &&
+                                    attendanceSnap.hasError,
+                                now: now,
+                                onRefresh: _refresh,
+                                onMarkRead: (id) =>
+                                    setState(() => _readAlertIds.add(id)),
+                                onMarkAllRead: () => setState(() {
+                                  for (final e in alertEntries) {
+                                    _readAlertIds.add(e.id);
+                                  }
+                                }),
+                              ),
                             ),
                             _ => _buildProfileTab(),
                           },
@@ -214,8 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       right: 0,
                       bottom: 0,
                       child: FloatingGlassTabBar(
-                        selectedIndex: _tabIndex,
-                        hasUnreadAlerts: hasUnreadAlerts,
+                        selectedIndex: _tabIndex == 2 ? 0 : _tabIndex,
                         onSelected: _selectTab,
                       ),
                     ),
@@ -284,9 +290,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _HeaderIconButton(
-                    showBadge: hasUnreadAlerts,
-                    onPressed: () => _selectTab(2),
+                  Semantics(
+                    label: 'Alerts',
+                    child: _HeaderIconButton(
+                      showBadge: hasUnreadAlerts,
+                      onPressed: () => _selectTab(2),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   CupertinoButton(
@@ -441,8 +450,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         return Semantics(
           button: true,
-          label:
-              '$attended of $target signed. $subtitle. Open attendance history.',
+          label: '$attended of $target signed. $subtitle. Open activity card.',
           child: GestureDetector(
             onTap: _openAttendanceHistory,
             child: DecoratedBox(

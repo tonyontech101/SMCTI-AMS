@@ -153,16 +153,21 @@ void main() {
     // Explicitly verify neither Tap ID control is rendered.
     expect(find.textContaining('Tap ID'), findsNothing);
 
-    // Tab navigation works across Home, Events, Alerts, Profile.
+    expect(find.text('Alerts'), findsNothing);
     await tester.tap(find.text('Events'));
     await tester.pumpAndSettle();
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Institutional'), findsOneWidget);
     expect(find.textContaining('Tap ID'), findsNothing);
 
-    await tester.tap(find.text('Alerts'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('header-alerts-button')));
     await tester.pumpAndSettle();
     expect(find.text('Missing tap-out'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Hi, Juan'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
@@ -170,6 +175,50 @@ void main() {
     expect(find.text('Log out'), findsOneWidget);
     expect(find.textContaining('Tap ID'), findsNothing);
   });
+
+  testWidgets(
+    'Home signed count and Profile attendance open the same student activity card',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(student: student, api: _ActivityCardApi()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> openAndCheck(Finder link) async {
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.text('Activity card'), findsOneWidget);
+        expect(
+          find.textContaining(student.studentNo, findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.text('Student Assembly'), findsOneWidget);
+        expect(
+          tester
+              .widgetList<Table>(find.byType(Table))
+              .map((table) => table.children.length),
+          contains(20),
+        );
+        expect(find.text('07/31'), findsOneWidget);
+        expect(find.text('13:04'), findsOneWidget);
+        expect(find.text('Signature'), findsOneWidget);
+        expect(find.text('✓'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+
+      await openAndCheck(find.text('1 of 20 signed'));
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await openAndCheck(find.byKey(const Key('profile-attendance-row')));
+      expect(find.byKey(const Key('profile-attendance-row')), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'Home Coming up shows dummy upcoming events when only one live event exists',
@@ -195,6 +244,26 @@ void main() {
       expect(find.text('No more upcoming events scheduled yet.'), findsNothing);
     },
   );
+}
+
+class _ActivityCardApi extends _FakeHomeApi {
+  @override
+  Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
+    'total_events_attended': 1,
+    'total_points': 1,
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> getAttendanceHistory(
+    int studentId,
+  ) async => [
+    {
+      'event_title': 'Student Assembly',
+      'attended_at': '2026-07-31T13:04:00',
+      'status': 'present',
+      'points': 1,
+    },
+  ];
 }
 
 class _SingleEventHomeApi extends _FakeHomeApi {

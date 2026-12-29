@@ -27,31 +27,27 @@ class FloatingGlassTabBar extends StatelessWidget {
   const FloatingGlassTabBar({
     super.key,
     required this.selectedIndex,
-    required this.hasUnreadAlerts,
     required this.onSelected,
   });
 
   final int selectedIndex;
-  final bool hasUnreadAlerts;
   final ValueChanged<int> onSelected;
 
   static const _tabs = [
     (
+      index: 0,
       label: 'Home',
       icon: 'assets/icons/nav_home.svg',
       activeIcon: 'assets/icons/nav_home_fill.svg',
     ),
     (
+      index: 1,
       label: 'Events',
       icon: 'assets/icons/nav_events.svg',
       activeIcon: 'assets/icons/nav_events_fill.svg',
     ),
     (
-      label: 'Alerts',
-      icon: 'assets/icons/nav_alerts.svg',
-      activeIcon: 'assets/icons/nav_alerts_fill.svg',
-    ),
-    (
+      index: 3,
       label: 'Profile',
       icon: 'assets/icons/nav_profile.svg',
       activeIcon: 'assets/icons/nav_profile_fill.svg',
@@ -102,16 +98,15 @@ class FloatingGlassTabBar extends StatelessWidget {
                     padding: const EdgeInsets.all(6),
                     child: Row(
                       children: [
-                        for (var i = 0; i < _tabs.length; i++)
+                        for (final tab in _tabs)
                           Expanded(
                             child: _TabPillItem(
-                              label: _tabs[i].label,
-                              svgAsset: selectedIndex == i
-                                  ? _tabs[i].activeIcon
-                                  : _tabs[i].icon,
-                              selected: selectedIndex == i,
-                              showDot: i == 2 && hasUnreadAlerts,
-                              onTap: () => onSelected(i),
+                              label: tab.label,
+                              svgAsset: selectedIndex == tab.index
+                                  ? tab.activeIcon
+                                  : tab.icon,
+                              selected: selectedIndex == tab.index,
+                              onTap: () => onSelected(tab.index),
                             ),
                           ),
                       ],
@@ -132,14 +127,12 @@ class _TabPillItem extends StatelessWidget {
     required this.label,
     required this.svgAsset,
     required this.selected,
-    required this.showDot,
     required this.onTap,
   });
 
   final String label;
   final String svgAsset;
   final bool selected;
-  final bool showDot;
   final VoidCallback onTap;
 
   @override
@@ -165,30 +158,11 @@ class _TabPillItem extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  SvgPicture.asset(
-                    svgAsset,
-                    width: 22,
-                    height: 22,
-                    excludeFromSemantics: true,
-                  ),
-                  if (showDot)
-                    const Positioned(
-                      right: -2,
-                      top: -1,
-                      child: SizedBox.square(
-                        dimension: 7,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Color(0xFFE11D48),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              SvgPicture.asset(
+                svgAsset,
+                width: 22,
+                height: 22,
+                excludeFromSemantics: true,
               ),
               const SizedBox(height: 3),
               Text(
