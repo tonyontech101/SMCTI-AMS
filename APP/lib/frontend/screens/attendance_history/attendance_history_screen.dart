@@ -11,10 +11,16 @@ const _navy = Color(0xff101991);
 const _blue = Color(0xff101eb6);
 
 class AttendanceHistoryScreen extends StatefulWidget {
-  const AttendanceHistoryScreen({super.key, required this.student, this.api});
+  const AttendanceHistoryScreen({
+    super.key,
+    required this.student,
+    this.api,
+    this.now,
+  });
 
   final Student student;
   final StudentPortalApi? api;
+  final DateTime? now;
 
   @override
   State<AttendanceHistoryScreen> createState() =>
@@ -142,7 +148,10 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              _StudentFields(widget.student),
+                              _StudentFields(
+                                widget.student,
+                                now: widget.now ?? DateTime.now(),
+                              ),
                               const SizedBox(height: 10),
                               FutureBuilder<List<Map<String, dynamic>>>(
                                 future: _history,
@@ -245,8 +254,9 @@ class _SchoolText extends StatelessWidget {
 }
 
 class _StudentFields extends StatelessWidget {
-  const _StudentFields(this.student);
+  const _StudentFields(this.student, {required this.now});
   final Student student;
+  final DateTime now;
 
   Widget field(String label, [String value = '']) => Container(
     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -272,10 +282,10 @@ class _StudentFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final course = [
-      student.programCode ?? student.programName,
-      student.yearLevel,
-    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' ');
+    final course = student.courseAndYear;
+    final semester = student.resolvedSemester(now);
+    final schoolYear = student.resolvedSchoolYear(now);
+    final religion = student.resolvedReligion;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -285,9 +295,9 @@ class _StudentFields extends StatelessWidget {
           children: [
             Expanded(flex: 3, child: field('Course and year', course)),
             const SizedBox(width: 8),
-            Expanded(flex: 2, child: field('Semester')),
+            Expanded(flex: 2, child: field('Semester', semester)),
             const SizedBox(width: 8),
-            Expanded(flex: 2, child: field('SY')),
+            Expanded(flex: 2, child: field('SY', schoolYear)),
           ],
         ),
         Row(
@@ -295,7 +305,7 @@ class _StudentFields extends StatelessWidget {
           children: [
             Expanded(flex: 2, child: field('ID no.', student.studentNo)),
             const SizedBox(width: 8),
-            Expanded(flex: 3, child: field('Religion')),
+            Expanded(flex: 3, child: field('Religion', religion)),
           ],
         ),
       ],

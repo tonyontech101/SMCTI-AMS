@@ -38,6 +38,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  late Student _student = widget.student;
   late Future<Map<String, dynamic>> _totalsFuture;
   late Future<List<Map<String, dynamic>>> _eventsFuture;
   late Future<List<Announcement>> _announcementsFuture;
@@ -49,6 +50,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final Set<String> _readAlertIds = <String>{};
 
   StudentPortalApi get _api => widget.api ?? AppApi.instance;
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.student != widget.student) {
+      _student = widget.student;
+    }
+  }
 
   @override
   void initState() {
@@ -66,14 +75,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _loadAnnouncements() {
     _announcementsFuture = _api.getAnnouncements(
-      programCode: widget.student.programCode,
+      programCode: _student.programCode,
     );
   }
 
   void _load() {
-    _totalsFuture = _api.getStudentTotals(widget.student.id);
+    _totalsFuture = _api.getStudentTotals(_student.id);
     _eventsFuture = _api.getActiveEvents();
-    _attendanceFuture = _api.getAttendanceHistory(widget.student.id);
+    _attendanceFuture = _api.getAttendanceHistory(_student.id);
     _loadAnnouncements();
   }
 
@@ -107,8 +116,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openAttendanceHistory() {
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) =>
-            AttendanceHistoryScreen(student: widget.student, api: _api),
+        builder: (_) => AttendanceHistoryScreen(
+          student: _student,
+          api: _api,
+          now: widget.now,
+        ),
       ),
     );
   }
@@ -116,7 +128,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openFeedback() {
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) => FeedbackScreen(student: widget.student),
+        builder: (_) => FeedbackScreen(student: _student),
       ),
     );
   }
@@ -245,8 +257,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required bool showDemo,
   }) {
     final now = widget.now ?? DateTime.now();
-    final firstName = _firstName(widget.student.fullName);
-    final initials = _initials(widget.student.fullName);
+    final firstName = _firstName(_student.fullName);
+    final initials = _initials(_student.fullName);
     final alerts = announcements.where((a) => a.type == 'tapout').toList();
     if (showDemo && alerts.isEmpty) {
       alerts.add(
@@ -705,9 +717,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final attended = _asInt(totals['total_events_attended']);
         final target = math.max(20, attended);
         return ProfileView(
-          student: widget.student,
+          student: _student,
           attendedCount: attended,
           targetCount: target,
+          now: widget.now,
+          onStudentChanged: (updated) => setState(() => _student = updated),
           onRefresh: _refresh,
           onOpenAttendance: _openAttendanceHistory,
           onOpenFeedback: _openFeedback,

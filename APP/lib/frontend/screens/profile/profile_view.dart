@@ -6,7 +6,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show RefreshIndicator;
 
 import '../../../backend/models/student.dart';
+import '../alerts/alert_settings_screen.dart';
 import '../dashboard/home_widgets.dart';
+import 'student_information_screen.dart';
 
 const _kIdCardBlueTop = Color(0xFF1532FF);
 const _kIdCardBlueMid = Color(0xFF041DF8);
@@ -25,6 +27,8 @@ class ProfileView extends StatefulWidget {
     required this.onOpenAttendance,
     required this.onOpenFeedback,
     required this.onLogout,
+    this.onStudentChanged,
+    this.now,
   });
 
   final Student student;
@@ -34,6 +38,8 @@ class ProfileView extends StatefulWidget {
   final VoidCallback onOpenAttendance;
   final VoidCallback onOpenFeedback;
   final VoidCallback onLogout;
+  final ValueChanged<Student>? onStudentChanged;
+  final DateTime? now;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -42,9 +48,7 @@ class ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<ProfileView> {
   // ponytail: alert preference toggles are local UI state until a backend
   // notification-preferences endpoint exists.
-  bool _eventReminders = true;
-  bool _organizerMemos = true;
-  bool _tapoutAlerts = true;
+  AlertSettings _alertSettings = const AlertSettings();
 
   String get _attendanceSummary =>
       '${widget.attendedCount} of ${math.max(widget.targetCount, widget.attendedCount)}';
@@ -62,27 +66,15 @@ class _ProfileViewState extends State<ProfileView> {
     return 'SMCTI Student';
   }
 
-  void _showStudentInfoSheet() {
-    final student = widget.student;
-    final hasRfid = student.rfidUid != null && student.rfidUid!.trim().isNotEmpty;
-    _showProfileModalSheet(
-      title: 'Student information',
-      child: _InsetGroupedCard(
-        children: [
-          _InfoDetailRow(label: 'Full name', value: student.fullName),
-          _InfoDetailRow(label: 'Student ID', value: student.studentNo),
-          _InfoDetailRow(label: 'Program', value: student.programLabel),
-          if (student.yearLevel != null && student.yearLevel!.trim().isNotEmpty)
-            _InfoDetailRow(label: 'Year level', value: student.yearLevel!.trim()),
-          _InfoDetailRow(
-            label: 'School ID card',
-            value: hasRfid ? 'Linked (${student.rfidUid!.trim()})' : 'Ready to tap',
-          ),
-          const _InfoDetailRow(
-            label: 'Campus',
-            value: "St. Mary's College of Tagum",
-          ),
-        ],
+  void _openStudentInformation() {
+    Navigator.of(context).push(
+      CupertinoPageRoute<Student>(
+        builder: (_) => StudentInformationScreen(
+          student: widget.student,
+          now: widget.now,
+          onStudentChanged: widget.onStudentChanged,
+          onOpenAttendance: widget.onOpenAttendance,
+        ),
       ),
     );
   }
@@ -94,10 +86,7 @@ class _ProfileViewState extends State<ProfileView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _StudentIdCard(
-            student: student,
-            programSubtitle: _programSubtitle,
-          ),
+          _StudentIdCard(student: student, programSubtitle: _programSubtitle),
           const SizedBox(height: 16),
           DecoratedBox(
             decoration: const ShapeDecoration(
@@ -146,46 +135,15 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
-  void _showAlertSettingsSheet() {
-    _showProfileModalSheet(
-      title: 'Alert settings',
-      child: StatefulBuilder(
-        builder: (context, setModalState) {
-          return _InsetGroupedCard(
-            children: [
-              _SwitchSettingRow(
-                title: 'Event reminders',
-                subtitle: 'Upcoming required and saved events',
-                value: _eventReminders,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _eventReminders = v);
-                  setModalState(() {});
-                },
-              ),
-              _SwitchSettingRow(
-                title: 'Organizer memos',
-                subtitle: 'Schedule and venue announcements',
-                value: _organizerMemos,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _organizerMemos = v);
-                  setModalState(() {});
-                },
-              ),
-              _SwitchSettingRow(
-                title: 'Tap-out alerts',
-                subtitle: 'Notices when a tap-out window opens',
-                value: _tapoutAlerts,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _tapoutAlerts = v);
-                  setModalState(() {});
-                },
-              ),
-            ],
-          );
-        },
+  void _openAlertSettings() {
+    Navigator.of(context).push(
+      CupertinoPageRoute<AlertSettings>(
+        builder: (_) => AlertSettingsScreen(
+          initialSettings: _alertSettings,
+          onChanged: (next) {
+            if (mounted) setState(() => _alertSettings = next);
+          },
+        ),
       ),
     );
   }
@@ -274,10 +232,7 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
-  void _showProfileModalSheet({
-    required String title,
-    required Widget child,
-  }) {
+  void _showProfileModalSheet({required String title, required Widget child}) {
     final radius = const BorderRadius.vertical(top: Radius.circular(28));
     showCupertinoModalPopup<void>(
       context: context,
@@ -393,7 +348,7 @@ class _ProfileViewState extends State<ProfileView> {
                 key: const Key('profile-student-info-row'),
                 iconAsset: 'assets/icons/profile_student_info.svg',
                 title: 'Student information',
-                onTap: _showStudentInfoSheet,
+                onTap: _openStudentInformation,
               ),
               _ProfileMenuRow(
                 key: const Key('profile-digital-id-row'),
@@ -418,7 +373,7 @@ class _ProfileViewState extends State<ProfileView> {
                 key: const Key('profile-alert-settings-row'),
                 iconAsset: 'assets/icons/profile_alert_settings.svg',
                 title: 'Alert settings',
-                onTap: _showAlertSettingsSheet,
+                onTap: _openAlertSettings,
               ),
               _ProfileMenuRow(
                 key: const Key('profile-help-support-row'),
@@ -673,10 +628,7 @@ class _StudentPortraitFrame extends StatelessWidget {
 }
 
 class _InsetGroupedCard extends StatelessWidget {
-  const _InsetGroupedCard({
-    required this.children,
-    this.dividerIndent = 18,
-  });
+  const _InsetGroupedCard({required this.children, this.dividerIndent = 18});
 
   final List<Widget> children;
   final double dividerIndent;
@@ -895,102 +847,6 @@ class _LogOutCardButtonState extends State<_LogOutCardButton> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoDetailRow extends StatelessWidget {
-  const _InfoDetailRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: kHomeSecondary,
-              fontSize: 13,
-              height: 1.25,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              color: kHomeInk,
-              fontSize: 16,
-              height: 1.25,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SwitchSettingRow extends StatelessWidget {
-  const _SwitchSettingRow({
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: kHomeInk,
-                    fontSize: 16,
-                    height: 1.24,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: kHomeSecondary,
-                    fontSize: 13.5,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          CupertinoSwitch(
-            value: value,
-            activeTrackColor: kHomeBlue,
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }
