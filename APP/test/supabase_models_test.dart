@@ -166,6 +166,48 @@ void main() {
     });
   });
 
+  group('SupabaseService.announcementAudiencesFor', () {
+    test('returns all for null or blank programCode', () {
+      expect(SupabaseService.announcementAudiencesFor(null), ['all']);
+      expect(SupabaseService.announcementAudiencesFor(''), ['all']);
+      expect(SupabaseService.announcementAudiencesFor('   '), ['all']);
+    });
+
+    test('deduplicates trimmed, uppercase, and legacy mixed-case variants', () {
+      expect(SupabaseService.announcementAudiencesFor('BSIT'), ['all', 'BSIT']);
+      expect(
+        SupabaseService.announcementAudiencesFor('BSED'),
+        unorderedEquals(['all', 'BSED', 'BSEd']),
+      );
+      expect(
+        SupabaseService.announcementAudiencesFor('bsed'),
+        unorderedEquals(['all', 'bsed', 'BSED', 'BSEd']),
+      );
+      expect(
+        SupabaseService.announcementAudiencesFor('BSPSYCH'),
+        unorderedEquals(['all', 'BSPSYCH', 'BSPsych']),
+      );
+      expect(
+        SupabaseService.announcementAudiencesFor('BSCRIM'),
+        unorderedEquals(['all', 'BSCRIM', 'BSCrim']),
+      );
+    });
+  });
+
+  group('SupabaseService.normalizeProgramCode', () {
+    test(
+      'trims and uppercases non-empty values without stripping literals',
+      () {
+        expect(SupabaseService.normalizeProgramCode(null), isNull);
+        expect(SupabaseService.normalizeProgramCode(''), isNull);
+        expect(SupabaseService.normalizeProgramCode('   '), isNull);
+        expect(SupabaseService.normalizeProgramCode('  bsed  '), 'BSED');
+        expect(SupabaseService.normalizeProgramCode('bs%'), 'BS%');
+        expect(SupabaseService.normalizeProgramCode('bs_t'), 'BS_T');
+      },
+    );
+  });
+
   group('FakePortalApi', () {
     test(
       'stores alert settings, reminders, registrations, reads, and profile',

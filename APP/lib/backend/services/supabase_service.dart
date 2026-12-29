@@ -15,8 +15,27 @@ class SupabaseService implements StudentPortalApi {
   static const _studentSelect =
       'id, student_no, full_name, program_id, year_level, semester, school_year, religion, rfid_uid, programs(code, name, program_head)';
 
+  static const Map<String, String> _legacyAudienceVariants = {
+    'BSED': 'BSEd',
+    'BSPSYCH': 'BSPsych',
+    'BSCRIM': 'BSCrim',
+  };
+
   static String studentEmailForId(String studentNo) =>
       '${studentNo.trim().toLowerCase()}@student.smcti.local';
+
+  static List<String> announcementAudiencesFor(String? programCode) {
+    final trimmed = programCode?.trim() ?? '';
+    if (trimmed.isEmpty) return const ['all'];
+    final upper = trimmed.toUpperCase();
+    final legacy = _legacyAudienceVariants[upper];
+    return <String>{'all', trimmed, upper, ?legacy}.toList(growable: false);
+  }
+
+  static String? normalizeProgramCode(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed.toUpperCase();
+  }
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -122,16 +141,17 @@ class SupabaseService implements StudentPortalApi {
       'religion': _nullableTrimmed(religion),
     };
 
-    final normalizedProgram = programCode?.trim() ?? '';
-    if (normalizedProgram.isNotEmpty) {
+    final normalizedProgram = normalizeProgramCode(programCode);
+    if (normalizedProgram != null) {
       final programRow = await _client
           .from('programs')
           .select('id')
-          .ilike('code', normalizedProgram)
+          .eq('code', normalizedProgram)
           .maybeSingle();
-      if (programRow != null) {
-        payload['program_id'] = programRow['id'];
+      if (programRow == null) {
+        throw Exception('Unknown program code.');
       }
+      payload['program_id'] = programRow['id'];
     }
 
     final data = await _client
@@ -191,7 +211,7 @@ class SupabaseService implements StudentPortalApi {
     var query = _client
         .from('announcements')
         .select('id, type, title, message, event_title, publish_at')
-        .inFilter('audience', ['all', ?programCode]);
+        .inFilter('audience', announcementAudiencesFor(programCode));
 
     // Scheduled rows stay hidden until due: the database's read rule does that.
     final platform = switch (defaultTargetPlatform) {

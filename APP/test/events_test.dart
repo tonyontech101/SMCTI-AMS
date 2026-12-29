@@ -351,6 +351,109 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Stale failing setEventReminder does not roll back newer reloaded reminder state',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final saveCompleter = Completer<void>();
+      final api = _StaleWriteEventsApi(
+        reminderSaveFuture: saveCompleter.future,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+      );
+      await tester.pump();
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+
+      // Newer reload supersedes the in-flight reminder write and confirms event 3 is reminded.
+      api.eventReminders.add(3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      // Now the superseded write fails; it must not roll back the newer confirmed state.
+      saveCompleter.completeError(Exception('stale write failed'));
+      await tester.pumpAndSettle();
+      if (find.text('OK').evaluate().isNotEmpty) {
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Stale failing setEventRegistration does not roll back newer reloaded registration state',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final saveCompleter = Completer<void>();
+      final api = _StaleWriteEventsApi(
+        registrationSaveFuture: saveCompleter.future,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Basketball Finals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('event-detail-register-button')));
+      await tester.pump();
+      expect(find.text('Registered'), findsOneWidget);
+
+      // Return to Events tab so the detail dialog doesn't obscure the check.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      // Newer reload supersedes the in-flight registration write and confirms event 3 is registered.
+      api.eventRegistrations.add(3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      saveCompleter.completeError(Exception('stale registration write failed'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Basketball Finals'));
+      await tester.pumpAndSettle();
+      expect(find.text('Registered'), findsOneWidget);
+    },
+  );
+
   test('isEventCheckedIn ignores dummy is_checked_in flag and relies on attendanceHistory', () {
     const event = <String, dynamic>{
       'id': 99,
@@ -396,4 +499,45 @@ class _ControlledRemindersEventsApi extends _FakeEventsApi {
 
   @override
   Future<Set<int>> getEventReminders(int studentId) => _remindersFuture;
+}
+
+class _StaleWriteEventsApi extends _FakeEventsApi {
+  _StaleWriteEventsApi({this.reminderSaveFuture, this.registrationSaveFuture});
+
+  final Future<void>? reminderSaveFuture;
+  final Future<void>? registrationSaveFuture;
+
+  @override
+  Future<void> setEventReminder({
+    required int studentId,
+    required int eventId,
+    required bool reminded,
+  }) async {
+    final future = reminderSaveFuture;
+    if (future != null) {
+      await future;
+    }
+    await super.setEventReminder(
+      studentId: studentId,
+      eventId: eventId,
+      reminded: reminded,
+    );
+  }
+
+  @override
+  Future<void> setEventRegistration({
+    required int studentId,
+    required int eventId,
+    required bool registered,
+  }) async {
+    final future = registrationSaveFuture;
+    if (future != null) {
+      await future;
+    }
+    await super.setEventRegistration(
+      studentId: studentId,
+      eventId: eventId,
+      registered: registered,
+    );
+  }
 }

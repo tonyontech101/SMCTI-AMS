@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
@@ -147,6 +150,36 @@ void main() {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('Invalid School ID or password.'), findsOneWidget);
+
+      api.nextError = PlatformException(
+        code: 'io',
+        message: 'SharedPreferences write failed',
+      );
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SharedPreferences'), findsNothing);
+
+      api.nextError = const FormatException('Unexpected character');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Unexpected character'), findsNothing);
+
+      api.nextError = TimeoutException('socket timed out');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('socket timed out'), findsNothing);
 
       api.nextError = null;
       api.nextStudent = const Student(

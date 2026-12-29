@@ -28,6 +28,7 @@ class ProfileView extends StatefulWidget {
     required this.onOpenFeedback,
     required this.onLogout,
     this.alertSettings = const AlertSettings(),
+    this.loadAlertSettings,
     this.onSaveAlertSettings,
     this.onSaveStudentProfile,
     this.onStudentChanged,
@@ -41,6 +42,7 @@ class ProfileView extends StatefulWidget {
   final VoidCallback onOpenFeedback;
   final VoidCallback onLogout;
   final AlertSettings alertSettings;
+  final Future<AlertSettings>? loadAlertSettings;
   final Future<void> Function(AlertSettings next)? onSaveAlertSettings;
   final SaveStudentProfileCallback? onSaveStudentProfile;
   final ValueChanged<Student>? onStudentChanged;
@@ -140,6 +142,7 @@ class _ProfileViewState extends State<ProfileView> {
       CupertinoPageRoute<AlertSettings>(
         builder: (_) => AlertSettingsScreen(
           initialSettings: widget.alertSettings,
+          loadSettings: widget.loadAlertSettings,
           onSave: widget.onSaveAlertSettings,
         ),
       ),

@@ -16,11 +16,13 @@ class AlertSettingsScreen extends StatefulWidget {
   const AlertSettingsScreen({
     super.key,
     this.initialSettings = const AlertSettings(),
+    this.loadSettings,
     this.onChanged,
     this.onSave,
   });
 
   final AlertSettings initialSettings;
+  final Future<AlertSettings>? loadSettings;
   final ValueChanged<AlertSettings>? onChanged;
   final Future<void> Function(AlertSettings next)? onSave;
 
@@ -30,32 +32,71 @@ class AlertSettingsScreen extends StatefulWidget {
 
 class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
   late AlertSettings _settings = widget.initialSettings;
+  late AlertSettings _confirmedSettings = widget.initialSettings;
+  late bool _loading = widget.loadSettings != null;
+  bool _loadFailed = false;
   int _saveSeq = 0;
   String? _errorMessage;
 
+  @override
+  void initState() {
+    super.initState();
+    final loadFuture = widget.loadSettings;
+    if (loadFuture != null) {
+      _loadInitialSettings(loadFuture);
+    }
+  }
+
+  Future<void> _loadInitialSettings(Future<AlertSettings> future) async {
+    try {
+      final loaded = await future;
+      if (!mounted) return;
+      setState(() {
+        _settings = loaded;
+        _confirmedSettings = loaded;
+        _loading = false;
+        _loadFailed = false;
+        _errorMessage = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+        _errorMessage =
+            'Could not load alert settings. Please go back and try again.';
+      });
+    }
+  }
+
   Future<void> _update(AlertSettings next) async {
-    final previous = _settings;
+    if (_loading || _loadFailed) return;
     final seq = ++_saveSeq;
     setState(() {
       _settings = next;
       _errorMessage = null;
     });
     widget.onChanged?.call(next);
-    if (widget.onSave == null) return;
+    if (widget.onSave == null) {
+      _confirmedSettings = next;
+      return;
+    }
     try {
       await widget.onSave!(next);
+      if (!mounted || seq != _saveSeq) return;
+      _confirmedSettings = next;
     } catch (_) {
       if (!mounted || seq != _saveSeq) return;
       setState(() {
-        _settings = previous;
+        _settings = _confirmedSettings;
         _errorMessage = 'Could not save alert settings. Please try again.';
       });
-      widget.onChanged?.call(previous);
+      widget.onChanged?.call(_confirmedSettings);
     }
   }
 
   void _toggleReminder(AlertReminderLead lead) {
-    if (!_settings.allowAlerts) return;
+    if (_loading || _loadFailed || !_settings.allowAlerts) return;
     HapticFeedback.selectionClick();
     final updated = Set<AlertReminderLead>.from(_settings.reminderLeads);
     if (!updated.remove(lead)) {
@@ -67,7 +108,8 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final enabled = _settings.allowAlerts;
+    final canEdit = !_loading && !_loadFailed;
+    final enabled = canEdit && _settings.allowAlerts;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -96,18 +138,28 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Semantics(
-                    header: true,
-                    child: const Text(
-                      'Alert settings',
-                      style: TextStyle(
-                        color: kHomeInk,
-                        fontSize: 31,
-                        height: 1.12,
-                        letterSpacing: -0.9,
-                        fontWeight: FontWeight.w800,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: const Text(
+                            'Alert settings',
+                            style: TextStyle(
+                              color: kHomeInk,
+                              fontSize: 31,
+                              height: 1.12,
+                              letterSpacing: -0.9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (_loading) ...[
+                        const SizedBox(width: 10),
+                        const CupertinoActivityIndicator(),
+                      ],
+                    ],
                   ),
                   if (_errorMessage != null) ...[
                     const SizedBox(height: 12),
@@ -140,20 +192,28 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  _GroupedCard(
-                    children: [
-                      _SwitchSettingRow(
-                        iconAsset: 'assets/icons/settings_allow_alerts.svg',
-                        title: 'Allow alerts',
-                        subtitle: 'Sent to this phone',
-                        switchKey: const Key('alert-allow-switch'),
-                        value: _settings.allowAlerts,
-                        onChanged: (value) {
-                          HapticFeedback.selectionClick();
-                          _update(_settings.copyWith(allowAlerts: value));
-                        },
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: canEdit ? 1.0 : 0.45,
+                    child: IgnorePointer(
+                      ignoring: !canEdit,
+                      child: _GroupedCard(
+                        children: [
+                          _SwitchSettingRow(
+                            iconAsset: 'assets/icons/settings_allow_alerts.svg',
+                            title: 'Allow alerts',
+                            subtitle: 'Sent to this phone',
+                            switchKey: const Key('alert-allow-switch'),
+                            value: _settings.allowAlerts,
+                            enabled: canEdit,
+                            onChanged: (value) {
+                              HapticFeedback.selectionClick();
+                              _update(_settings.copyWith(allowAlerts: value));
+                            },
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                   AnimatedOpacity(
                     duration: const Duration(milliseconds: 180),

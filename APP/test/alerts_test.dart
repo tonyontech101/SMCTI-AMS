@@ -395,6 +395,50 @@ void main() {
       expect(find.byKey(const Key('unread-alert-dot')), findsNothing);
     },
   );
+
+  testWidgets(
+    'Stale failing markAlertsRead does not roll back newer reloaded read state',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final completer = Completer<void>();
+      final api = _StaleFailMarkReadApi(completer.future);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 2,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unread-alert-dot')), findsNWidgets(2));
+
+      await tester.tap(find.text('Career Fair moved to Tuesday, 15 December'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unread-alert-dot')), findsOneWidget);
+
+      // Newer reload confirms ann:ann-1 is read.
+      api.readAlertIds.add('ann:ann-1');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      // Superseded markAlertsRead failure must not revert ann:ann-1 to unread.
+      completer.completeError(Exception('stale read failure'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('unread-alert-dot')), findsOneWidget);
+    },
+  );
 }
 
 class _StableIdAlertsApi extends _FakeAlertsApi {
@@ -461,4 +505,16 @@ class _DelayedReadIdsApi extends _StableIdAlertsApi {
 
   @override
   Future<Set<String>> getReadAlertIds(int studentId) => _completer.future;
+}
+
+class _StaleFailMarkReadApi extends _StableIdAlertsApi {
+  _StaleFailMarkReadApi(this._markReadFuture);
+
+  final Future<void> _markReadFuture;
+
+  @override
+  Future<void> markAlertsRead({
+    required int studentId,
+    required Iterable<String> alertKeys,
+  }) => _markReadFuture;
 }

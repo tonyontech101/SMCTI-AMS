@@ -99,7 +99,9 @@ class _LoginScreenState extends State<LoginScreen> {
   String _friendlySignInError(Object error) {
     const fallback = 'Unable to sign in right now. Please try again.';
     if (error is! Exception) return fallback;
-    final message = error.toString().replaceFirst('Exception: ', '').trim();
+    final raw = error.toString();
+    if (!raw.startsWith('Exception: ')) return fallback;
+    final message = raw.substring('Exception: '.length).trim();
     final lower = message.toLowerCase();
     if (message.isEmpty ||
         message.length > 140 ||
