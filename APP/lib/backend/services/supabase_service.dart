@@ -73,21 +73,28 @@ class SupabaseService implements StudentPortalApi {
       throw Exception('Invalid School ID or password.');
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keepSignedInKey, keepSignedIn);
-
-    final data = await _client
-        .from('students')
-        .select(_studentSelect)
-        .eq('auth_user_id', user.id)
-        .maybeSingle();
+    final Map<String, dynamic>? data;
+    try {
+      final row = await _client
+          .from('students')
+          .select(_studentSelect)
+          .eq('auth_user_id', user.id)
+          .maybeSingle();
+      data = row == null ? null : Map<String, dynamic>.from(row);
+    } catch (_) {
+      await signOut();
+      throw Exception('Unable to load your student profile. Please try again.');
+    }
 
     if (data == null) {
-      await _client.auth.signOut();
+      await signOut();
       throw Exception('Student account is not linked yet. Contact campus ICT.');
     }
 
-    return Student.fromMap(Map<String, dynamic>.from(data));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keepSignedInKey, keepSignedIn);
+
+    return Student.fromMap(data);
   }
 
   @override
@@ -237,10 +244,13 @@ class SupabaseService implements StudentPortalApi {
     required bool reminded,
   }) async {
     if (reminded) {
-      await _client.from('event_reminders').upsert({
-        'student_id': studentId,
-        'event_id': eventId,
-      }, onConflict: 'student_id,event_id');
+      await _client
+          .from('event_reminders')
+          .upsert(
+            {'student_id': studentId, 'event_id': eventId},
+            onConflict: 'student_id,event_id',
+            ignoreDuplicates: true,
+          );
     } else {
       await _client
           .from('event_reminders')
@@ -267,10 +277,13 @@ class SupabaseService implements StudentPortalApi {
     required bool registered,
   }) async {
     if (registered) {
-      await _client.from('event_registrations').upsert({
-        'student_id': studentId,
-        'event_id': eventId,
-      }, onConflict: 'student_id,event_id');
+      await _client
+          .from('event_registrations')
+          .upsert(
+            {'student_id': studentId, 'event_id': eventId},
+            onConflict: 'student_id,event_id',
+            ignoreDuplicates: true,
+          );
     } else {
       await _client
           .from('event_registrations')
@@ -305,9 +318,15 @@ class SupabaseService implements StudentPortalApi {
     };
     if (keys.isEmpty) return;
 
-    await _client.from('student_alert_reads').upsert([
-      for (final key in keys) {'student_id': studentId, 'alert_key': key},
-    ], onConflict: 'student_id,alert_key');
+    await _client
+        .from('student_alert_reads')
+        .upsert(
+          [
+            for (final key in keys) {'student_id': studentId, 'alert_key': key},
+          ],
+          onConflict: 'student_id,alert_key',
+          ignoreDuplicates: true,
+        );
   }
 
   @override
