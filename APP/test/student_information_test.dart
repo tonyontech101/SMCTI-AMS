@@ -1,45 +1,18 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
 import 'package:smcti_event_app/frontend/screens/profile/student_information_screen.dart';
 
-class _FakeStudentInfoApi implements StudentPortalApi {
-  @override
-  Future<Student?> loginWithStudentId({
-    required String studentNo,
-    required String lastNamePassword,
-  }) async => null;
+import 'helpers/fake_portal_api.dart';
 
+class _FakeStudentInfoApi extends FakePortalApi {
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 18,
     'total_points': 46,
   };
-
-  @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => const [];
-
-  @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => const [];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      const [];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 void main() {
@@ -152,7 +125,7 @@ void main() {
       expect(find.text('Student information'), findsOneWidget);
       expect(find.byKey(const Key('student-info-back-button')), findsOneWidget);
 
-      // All 6 requested fields & fallback values
+      // All 6 requested fields; unset optional fields show 'Not set'
       expect(find.text('Student name'), findsOneWidget);
       expect(find.text('Juan M. Dela Cruz'), findsAtLeastNWidgets(1));
       expect(find.text('ID number'), findsOneWidget);
@@ -160,11 +133,9 @@ void main() {
       expect(find.text('Course and year'), findsOneWidget);
       expect(find.text('BSIT — 3rd Year'), findsAtLeastNWidgets(1));
       expect(find.text('Semester'), findsOneWidget);
-      expect(find.text('1st Semester'), findsOneWidget);
       expect(find.text('SY'), findsOneWidget);
-      expect(find.text('2026–2027'), findsOneWidget);
       expect(find.text('Religion'), findsOneWidget);
-      expect(find.text('Roman Catholic'), findsOneWidget);
+      expect(find.text('Not set'), findsNWidgets(3));
 
       // Custom SVGs rendered for back arrow, avatar, and all 6 field icons
       expect(

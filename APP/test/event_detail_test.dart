@@ -1,28 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
 import 'package:smcti_event_app/frontend/screens/event_detail/event_detail_screen.dart';
 
-class _StubPortalApi implements StudentPortalApi {
-  @override
-  Future<Student?> loginWithStudentId({
-    required String studentNo,
-    required String lastNamePassword,
-  }) async => null;
+import 'helpers/fake_portal_api.dart';
 
+class _StubPortalApi extends FakePortalApi {
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 17,
     'total_points': 42,
   };
-
-  @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => const [];
 
   @override
   Future<List<Map<String, dynamic>>> getActiveEvents() async => [
@@ -45,19 +34,6 @@ class _StubPortalApi implements StudentPortalApi {
       'is_active': true,
     },
   ];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      const [];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 void main() {
@@ -146,42 +122,43 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('Tapping event cards on Home and Events opens EventDetailScreen', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'Tapping event cards on Home and Events opens EventDetailScreen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DashboardScreen(
-          student: student,
-          api: _StubPortalApi(),
-          now: DateTime(2026, 12, 12, 7, 38),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: _StubPortalApi(),
+            now: DateTime(2026, 12, 12, 7, 38),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Home tab: hero event card opens EventDetailScreen.
-    await tester.tap(find.text('Foundation Day'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EventDetailScreen), findsOneWidget);
-    expect(find.text('Register'), findsOneWidget);
+      // Home tab: hero event card opens EventDetailScreen.
+      await tester.tap(find.text('Foundation Day'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventDetailScreen), findsOneWidget);
+      expect(find.text('Register'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Back'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EventDetailScreen), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventDetailScreen), findsNothing);
 
-    // Events tab: tapping an event card opens EventDetailScreen.
-    await tester.tap(find.text('Events'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Career Fair 2026'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EventDetailScreen), findsOneWidget);
+      // Events tab: tapping an event card opens EventDetailScreen.
+      await tester.tap(find.text('Events'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Career Fair 2026'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventDetailScreen), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Back'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EventDetailScreen), findsNothing);
-  });
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventDetailScreen), findsNothing);
+    },
+  );
 }

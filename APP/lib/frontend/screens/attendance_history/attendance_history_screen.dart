@@ -283,8 +283,8 @@ class _StudentFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final course = student.courseAndYear;
-    final semester = student.resolvedSemester(now);
-    final schoolYear = student.resolvedSchoolYear(now);
+    final semester = student.resolvedSemester;
+    final schoolYear = student.resolvedSchoolYear;
     final religion = student.resolvedReligion;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

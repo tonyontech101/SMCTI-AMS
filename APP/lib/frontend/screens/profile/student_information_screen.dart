@@ -43,8 +43,6 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
   late final TextEditingController _semesterController;
   late final TextEditingController _syController;
 
-  DateTime get _reference => widget.now ?? DateTime.now();
-
   @override
   void initState() {
     super.initState();
@@ -55,11 +53,9 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
     );
     _courseController = TextEditingController(text: _student.courseAndYear);
     _semesterController = TextEditingController(
-      text: _student.resolvedSemester(_reference),
+      text: _student.resolvedSemester,
     );
-    _syController = TextEditingController(
-      text: _student.resolvedSchoolYear(_reference),
-    );
+    _syController = TextEditingController(text: _student.resolvedSchoolYear);
   }
 
   @override
@@ -78,8 +74,8 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
     _idController.text = _student.studentNo;
     _religionController.text = _student.resolvedReligion;
     _courseController.text = _student.courseAndYear;
-    _semesterController.text = _student.resolvedSemester(_reference);
-    _syController.text = _student.resolvedSchoolYear(_reference);
+    _semesterController.text = _student.resolvedSemester;
+    _syController.text = _student.resolvedSchoolYear;
   }
 
   void _toggleEdit() {
@@ -140,8 +136,8 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final courseAndYear = _student.courseAndYear;
-    final semester = _student.resolvedSemester(_reference);
-    final schoolYear = _student.resolvedSchoolYear(_reference);
+    final semester = _student.resolvedSemester;
+    final schoolYear = _student.resolvedSchoolYear;
     final religion = _student.resolvedReligion;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -241,7 +237,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                             _DetailRow(
                               iconAsset: 'assets/icons/info_religion.svg',
                               label: 'Religion',
-                              value: religion,
+                              value: religion.isEmpty ? 'Not set' : religion,
                               editing: _editing,
                               controller: _religionController,
                               fieldKey: const Key(
@@ -265,7 +261,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                             _DetailRow(
                               iconAsset: 'assets/icons/info_semester.svg',
                               label: 'Semester',
-                              value: semester,
+                              value: semester.isEmpty ? 'Not set' : semester,
                               editing: _editing,
                               controller: _semesterController,
                               fieldKey: const Key(
@@ -275,7 +271,9 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                             _DetailRow(
                               iconAsset: 'assets/icons/info_school_year.svg',
                               label: 'SY',
-                              value: schoolYear,
+                              value: schoolYear.isEmpty
+                                  ? 'Not set'
+                                  : schoolYear,
                               tabular: true,
                               editing: _editing,
                               controller: _syController,

@@ -2,26 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
 
-class _FakeHomeApi implements StudentPortalApi {
-  @override
-  Future<Student?> loginWithStudentId({
-    required String studentNo,
-    required String lastNamePassword,
-  }) async => null;
+import 'helpers/fake_portal_api.dart';
 
+class _FakeHomeApi extends FakePortalApi {
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 17,
     'total_points': 42,
   };
-
-  @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => [];
 
   @override
   Future<List<Map<String, dynamic>>> getActiveEvents() async => [
@@ -64,15 +54,6 @@ class _FakeHomeApi implements StudentPortalApi {
       publishedAt: DateTime(2026, 12, 12, 7, 30),
     ),
   ];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 void main() {

@@ -2,45 +2,18 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/alerts/alert_settings_screen.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
 
-class _FakeAlertSettingsApi implements StudentPortalApi {
-  @override
-  Future<Student?> loginWithStudentId({
-    required String studentNo,
-    required String lastNamePassword,
-  }) async => null;
+import 'helpers/fake_portal_api.dart';
 
+class _FakeAlertSettingsApi extends FakePortalApi {
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 18,
     'total_points': 46,
   };
-
-  @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => const [];
-
-  @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => const [];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      const [];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 const _student = Student(

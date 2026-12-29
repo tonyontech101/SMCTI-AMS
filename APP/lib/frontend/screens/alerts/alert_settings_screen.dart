@@ -3,61 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material;
 
+import '../../../backend/models/alert_settings.dart';
 import '../dashboard/home_widgets.dart';
+
+export '../../../backend/models/alert_settings.dart';
 
 const _kPressedHighlight = Color(0xFFF2F4FA);
 const _kInactiveSwitchTrack = Color(0xFFD5DAE5);
-
-enum AlertReminderLead {
-  oneDay('1_day', '1 day before'),
-  threeHours('3_hours', '3 hours before'),
-  oneHour('1_hour', '1 hour before'),
-  fifteenMinutes('15_minutes', '15 minutes before');
-
-  const AlertReminderLead(this.keyId, this.label);
-
-  final String keyId;
-  final String label;
-}
-
-class AlertSettings {
-  const AlertSettings({
-    this.allowAlerts = true,
-    this.reminderLeads = const {
-      AlertReminderLead.oneDay,
-      AlertReminderLead.oneHour,
-    },
-    this.requiredEvents = true,
-    this.tapReceipts = true,
-    this.schoolMemos = true,
-    this.quietHours = false,
-  });
-
-  final bool allowAlerts;
-  final Set<AlertReminderLead> reminderLeads;
-  final bool requiredEvents;
-  final bool tapReceipts;
-  final bool schoolMemos;
-  final bool quietHours;
-
-  AlertSettings copyWith({
-    bool? allowAlerts,
-    Set<AlertReminderLead>? reminderLeads,
-    bool? requiredEvents,
-    bool? tapReceipts,
-    bool? schoolMemos,
-    bool? quietHours,
-  }) {
-    return AlertSettings(
-      allowAlerts: allowAlerts ?? this.allowAlerts,
-      reminderLeads: reminderLeads ?? this.reminderLeads,
-      requiredEvents: requiredEvents ?? this.requiredEvents,
-      tapReceipts: tapReceipts ?? this.tapReceipts,
-      schoolMemos: schoolMemos ?? this.schoolMemos,
-      quietHours: quietHours ?? this.quietHours,
-    );
-  }
-}
 
 /// Apple HIG inset-grouped Alert settings screen with custom SVG icons.
 class AlertSettingsScreen extends StatefulWidget {

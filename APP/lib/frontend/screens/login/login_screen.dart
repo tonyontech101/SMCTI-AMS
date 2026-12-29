@@ -77,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final Student? student = await _api.loginWithStudentId(
         studentNo: studentNo,
-        lastNamePassword: password,
+        password: password,
       );
 
       if (!mounted) return;

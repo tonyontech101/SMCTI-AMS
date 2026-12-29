@@ -1,12 +1,12 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/login/login_screen.dart';
 
-class _FakePortalApi implements StudentPortalApi {
+import 'helpers/fake_portal_api.dart';
+
+class _FakePortalApi extends FakePortalApi {
   String? lastStudentNo;
   String? lastPassword;
   Student? nextStudent;
@@ -15,37 +15,14 @@ class _FakePortalApi implements StudentPortalApi {
   @override
   Future<Student?> loginWithStudentId({
     required String studentNo,
-    required String lastNamePassword,
+    required String password,
+    bool keepSignedIn = true,
   }) async {
     lastStudentNo = studentNo;
-    lastPassword = lastNamePassword;
+    lastPassword = password;
     if (nextError != null) throw nextError!;
     return nextStudent;
   }
-
-  @override
-  Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {};
-
-  @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => [];
-
-  @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => [];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      [];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 void main() {
