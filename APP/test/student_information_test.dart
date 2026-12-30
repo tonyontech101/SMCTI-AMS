@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTextField;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -363,6 +364,122 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Juan M. Dela Cruz'), findsOneWidget);
       expect(find.text('Unsaved Name'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Editing a student without a program saves other fields without sending SMCTI as programCode',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const unassignedStudent = Student(
+        id: 5,
+        studentNo: 'C240901',
+        fullName: 'Alex',
+        religion: 'Roman Catholic',
+      );
+      String? capturedProgramCode = 'sentinel';
+      String? capturedYearLevel = 'sentinel';
+      String? capturedSemester;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StudentInformationScreen(
+            student: unassignedStudent,
+            onSaveStudent:
+                ({
+                  required fullName,
+                  programCode,
+                  yearLevel,
+                  semester,
+                  schoolYear,
+                  religion,
+                }) async {
+                  capturedProgramCode = programCode;
+                  capturedYearLevel = yearLevel;
+                  capturedSemester = semester;
+                  return unassignedStudent.copyWith(
+                    fullName: fullName,
+                    programCode: programCode,
+                    yearLevel: yearLevel,
+                    semester: semester,
+                    schoolYear: schoolYear,
+                    religion: religion,
+                  );
+                },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('student-info-edit-button')));
+      await tester.pumpAndSettle();
+
+      // Course and year field should be empty instead of the fallback label.
+      final courseField = tester.widget<CupertinoTextField>(
+        find.byKey(const Key('student-info-course-field')),
+      );
+      expect(courseField.controller?.text, isEmpty);
+
+      await tester.enterText(
+        find.byKey(const Key('student-info-semester-field')),
+        '1st Semester',
+      );
+      await tester.tap(find.byKey(const Key('student-info-edit-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('student-info-error-banner')), findsNothing);
+      expect(capturedProgramCode, isNull);
+      expect(capturedYearLevel, isNull);
+      expect(capturedSemester, '1st Semester');
+      expect(find.text('1st Semester'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Invalid program code FormatException surfaces a clear error message',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StudentInformationScreen(
+            student: student,
+            onSaveStudent:
+                ({
+                  required fullName,
+                  programCode,
+                  yearLevel,
+                  semester,
+                  schoolYear,
+                  religion,
+                }) async {
+                  throw const FormatException(
+                    'Unknown program code. Use a valid code like BSIT, BSCS, or BSN.',
+                  );
+                },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('student-info-edit-button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('student-info-course-field')),
+        'NOPE — 2nd Year',
+      );
+      await tester.tap(find.byKey(const Key('student-info-edit-button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Unknown program code. Use a valid code like BSIT, BSCS, or BSN.',
+        ),
+        findsOneWidget,
+      );
     },
   );
 

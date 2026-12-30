@@ -146,10 +146,12 @@ class SupabaseService implements StudentPortalApi {
       final programRow = await _client
           .from('programs')
           .select('id')
-          .eq('code', normalizedProgram)
+          .ilike('code', normalizedProgram)
           .maybeSingle();
       if (programRow == null) {
-        throw Exception('Unknown program code.');
+        throw const FormatException(
+          'Unknown program code. Use a valid code like BSIT, BSCS, or BSN.',
+        );
       }
       payload['program_id'] = programRow['id'];
     }

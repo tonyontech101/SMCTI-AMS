@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' show Material;
@@ -60,7 +61,9 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
     _religionController = TextEditingController(
       text: _student.resolvedReligion,
     );
-    _courseController = TextEditingController(text: _student.courseAndYear);
+    _courseController = TextEditingController(
+      text: _editableCourseAndYear(_student),
+    );
     _semesterController = TextEditingController(
       text: _student.resolvedSemester,
     );
@@ -77,10 +80,20 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
     super.dispose();
   }
 
+  static String _editableCourseAndYear(Student student) {
+    final code = (student.programCode ?? '').trim();
+    final name = (student.programName ?? '').trim();
+    final year = (student.yearLevel ?? '').trim();
+    final course = code.isNotEmpty ? code : name;
+    if (course.isEmpty) return year;
+    if (year.isEmpty) return course;
+    return '$course — $year';
+  }
+
   void _syncControllersFromStudent() {
     _nameController.text = _student.fullName;
     _religionController.text = _student.resolvedReligion;
-    _courseController.text = _student.courseAndYear;
+    _courseController.text = _editableCourseAndYear(_student);
     _semesterController.text = _student.resolvedSemester;
     _syController.text = _student.resolvedSchoolYear;
   }
@@ -108,10 +121,21 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
     final semester = _semesterController.text.trim();
     final sy = _syController.text.trim();
 
-    final (programCode, yearLevel) = _parseCourseAndYear(courseRaw);
+    final initialCourse = _editableCourseAndYear(_student);
+    final String? nextProgramCode;
+    final String? nextYearLevel;
+    if (courseRaw == initialCourse) {
+      nextProgramCode = _student.programCode;
+      nextYearLevel = _student.yearLevel;
+    } else if (courseRaw.isEmpty) {
+      nextProgramCode = _student.programCode;
+      nextYearLevel = '';
+    } else {
+      final (programCode, yearLevel) = _parseCourseAndYear(courseRaw);
+      nextProgramCode = programCode ?? _student.programCode;
+      nextYearLevel = yearLevel ?? _student.yearLevel;
+    }
     final fullName = name.isNotEmpty ? name : _student.fullName;
-    final nextProgramCode = programCode ?? _student.programCode;
-    final nextYearLevel = yearLevel ?? _student.yearLevel;
     final nextSemester = semester;
     final nextSchoolYear = sy;
     final nextReligion = religion;
@@ -138,7 +162,17 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
         });
         widget.onStudentChanged?.call(updated);
         return true;
-      } catch (_) {
+      } on FormatException catch (e) {
+        if (!mounted) return false;
+        setState(() {
+          _saving = false;
+          _errorMessage = e.message;
+        });
+        return false;
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('StudentInformationScreen save failed: $e');
+        }
         if (!mounted) return false;
         setState(() {
           _saving = false;
@@ -167,7 +201,9 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
   }
 
   (String?, String?) _parseCourseAndYear(String raw) {
-    if (raw.isEmpty) return (null, null);
+    if (raw.isEmpty || raw.toLowerCase() == 'smcti student') {
+      return (null, null);
+    }
     final sepMatch = RegExp(r'\s*[—–\-,·]\s*').firstMatch(raw);
     if (sepMatch != null) {
       final left = raw.substring(0, sepMatch.start).trim();
@@ -181,8 +217,12 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
       if (RegExp(r'^[A-Za-z]{2,10}$').hasMatch(first) && rest.isNotEmpty) {
         return (first, rest);
       }
+      return (null, raw);
     }
-    return (raw, '');
+    if (RegExp(r'^[A-Za-z]{2,10}$').hasMatch(raw)) {
+      return (raw, '');
+    }
+    return (null, raw);
   }
 
   @override
@@ -330,6 +370,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                               iconAsset: 'assets/icons/info_religion.svg',
                               label: 'Religion',
                               value: religion.isEmpty ? 'Not set' : religion,
+                              placeholder: 'e.g. Roman Catholic',
                               editing: _editing,
                               controller: _religionController,
                               fieldKey: const Key(
@@ -346,6 +387,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                               iconAsset: 'assets/icons/info_course.svg',
                               label: 'Course and year',
                               value: courseAndYear,
+                              placeholder: 'e.g. BSIT — 3rd Year',
                               editing: _editing,
                               controller: _courseController,
                               fieldKey: const Key('student-info-course-field'),
@@ -354,6 +396,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                               iconAsset: 'assets/icons/info_semester.svg',
                               label: 'Semester',
                               value: semester.isEmpty ? 'Not set' : semester,
+                              placeholder: 'e.g. 1st Semester',
                               editing: _editing,
                               controller: _semesterController,
                               fieldKey: const Key(
@@ -366,6 +409,7 @@ class _StudentInformationScreenState extends State<StudentInformationScreen> {
                               value: schoolYear.isEmpty
                                   ? 'Not set'
                                   : schoolYear,
+                              placeholder: 'e.g. 2026–2027',
                               tabular: true,
                               editing: _editing,
                               controller: _syController,
@@ -630,6 +674,7 @@ class _DetailRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.editing,
+    this.placeholder,
     this.controller,
     this.fieldKey,
     this.tabular = false,
@@ -640,6 +685,7 @@ class _DetailRow extends StatelessWidget {
   final String label;
   final String value;
   final bool editing;
+  final String? placeholder;
   final TextEditingController? controller;
   final Key? fieldKey;
   final bool tabular;
@@ -693,6 +739,11 @@ class _DetailRow extends StatelessWidget {
                     CupertinoTextField.borderless(
                       key: fieldKey,
                       controller: controller,
+                      placeholder: placeholder,
+                      placeholderStyle: valueStyle.copyWith(
+                        color: kHomeSecondary.withValues(alpha: 0.55),
+                        fontWeight: FontWeight.w500,
+                      ),
                       padding: EdgeInsets.zero,
                       style: valueStyle.copyWith(color: kHomeBlue),
                       cursorColor: kHomeBlue,
