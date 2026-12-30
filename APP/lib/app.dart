@@ -2,14 +2,24 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'backend/models/student.dart';
+import 'backend/services/app_api.dart';
+import 'backend/services/student_portal_api.dart';
+import 'frontend/screens/dashboard/dashboard_screen.dart';
 import 'frontend/screens/onboarding/onboarding_screen.dart';
 import 'frontend/screens/splash/splash_screen.dart';
 
 class SmctiApp extends StatefulWidget {
-  const SmctiApp({super.key, this.initialize, this.configured = true});
+  const SmctiApp({
+    super.key,
+    this.initialize,
+    this.configured = true,
+    this.api,
+  });
 
   final Future<void> Function()? initialize;
   final bool configured;
+  final StudentPortalApi? api;
 
   @override
   State<SmctiApp> createState() => _SmctiAppState();
@@ -19,10 +29,20 @@ class _SmctiAppState extends State<SmctiApp> {
   final _introFinished = Completer<void>();
   final _initFinished = Completer<void>();
   var _initStarted = false;
-  late final Future<void> _startup = Future.wait<void>([
-    _introFinished.future,
-    if (widget.initialize != null) _initFinished.future,
-  ]).then<void>((_) {});
+  late final Future<Student?> _startup = _runStartup();
+
+  Future<Student?> _runStartup() async {
+    await Future.wait<void>([
+      _introFinished.future,
+      if (widget.initialize != null) _initFinished.future,
+    ]);
+    if (!widget.configured) return null;
+    try {
+      return await (widget.api ?? AppApi.instance).getCurrentStudent();
+    } on Object catch (_) {
+      return null;
+    }
+  }
 
   void _ensureInitialized(BuildContext context) {
     if (_initStarted ||
@@ -54,7 +74,7 @@ class _SmctiAppState extends State<SmctiApp> {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
         useMaterial3: true,
       ),
-      home: FutureBuilder<void>(
+      home: FutureBuilder<Student?>(
         future: _startup,
         builder: (context, snapshot) {
           _ensureInitialized(context);
@@ -62,7 +82,11 @@ class _SmctiAppState extends State<SmctiApp> {
             return SplashScreen(onFinished: () => _introFinished.complete());
           }
           if (widget.configured && !snapshot.hasError) {
-            return const OnboardingScreen();
+            final restoredStudent = snapshot.data;
+            if (restoredStudent != null) {
+              return DashboardScreen(student: restoredStudent, api: widget.api);
+            }
+            return OnboardingScreen(api: widget.api);
           }
           return Scaffold(
             body: Center(

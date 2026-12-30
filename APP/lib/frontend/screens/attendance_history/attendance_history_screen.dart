@@ -11,16 +11,10 @@ const _navy = Color(0xff101991);
 const _blue = Color(0xff101eb6);
 
 class AttendanceHistoryScreen extends StatefulWidget {
-  const AttendanceHistoryScreen({
-    super.key,
-    required this.student,
-    this.api,
-    this.now,
-  });
+  const AttendanceHistoryScreen({super.key, required this.student, this.api});
 
   final Student student;
   final StudentPortalApi? api;
-  final DateTime? now;
 
   @override
   State<AttendanceHistoryScreen> createState() =>
@@ -148,10 +142,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              _StudentFields(
-                                widget.student,
-                                now: widget.now ?? DateTime.now(),
-                              ),
+                              _StudentFields(widget.student),
                               const SizedBox(height: 10),
                               FutureBuilder<List<Map<String, dynamic>>>(
                                 future: _history,
@@ -197,11 +188,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                                   const SizedBox(width: 18),
                                   Expanded(
                                     child: _Signatory(
-                                      widget.student.programCode
-                                                  ?.toUpperCase() ==
-                                              'BSIT'
-                                          ? 'Engr. Roberto Santos'
-                                          : '',
+                                      (widget.student.programHead ?? '').trim(),
                                       [
                                         'Program Head',
                                         if ((widget.student.programCode ?? '')
@@ -254,9 +241,8 @@ class _SchoolText extends StatelessWidget {
 }
 
 class _StudentFields extends StatelessWidget {
-  const _StudentFields(this.student, {required this.now});
+  const _StudentFields(this.student);
   final Student student;
-  final DateTime now;
 
   Widget field(String label, [String value = '']) => Container(
     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -283,8 +269,8 @@ class _StudentFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final course = student.courseAndYear;
-    final semester = student.resolvedSemester(now);
-    final schoolYear = student.resolvedSchoolYear(now);
+    final semester = student.resolvedSemester;
+    final schoolYear = student.resolvedSchoolYear;
     final religion = student.resolvedReligion;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

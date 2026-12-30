@@ -1,17 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
+import 'package:smcti_event_app/frontend/screens/events/events_view.dart';
 
-class _FakeEventsApi implements StudentPortalApi {
-  @override
-  Future<Student?> loginWithStudentId({
-    required String studentNo,
-    required String lastNamePassword,
-  }) async => null;
+import 'helpers/fake_portal_api.dart';
 
+class _FakeEventsApi extends FakePortalApi {
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
     'total_events_attended': 17,
@@ -75,19 +72,6 @@ class _FakeEventsApi implements StudentPortalApi {
       'is_required': false,
     },
   ];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      const [];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 void main() {
@@ -235,7 +219,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Basketball Finals'), findsOneWidget);
 
-      // Toggle reminder on Basketball Finals.
+      // Toggle reminder on Basketball Finals and verify persistence call.
       final reminderBtn = find.bySemanticsLabel(
         'Set reminder for Basketball Finals',
       );
@@ -250,7 +234,7 @@ void main() {
   );
 
   testWidgets(
-    'Events screen shows rich dummy data across categories and months when API is empty',
+    'Events screen shows clean empty state with zero dummy data when API returns empty',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -268,61 +252,263 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Foundation Day Opening'), findsOneWidget);
-      expect(find.text('Checked in 7:42 AM'), findsOneWidget);
-      expect(find.text('Required'), findsOneWidget);
-      expect(find.text('December 2026'), findsOneWidget);
-
-      // Academic category has multiple dummy events including next month.
-      await tester.ensureVisible(find.text('Academic'));
-      await tester.tap(find.text('Academic'));
-      await tester.pumpAndSettle();
-      expect(find.text('Career Fair 2026'), findsOneWidget);
-      expect(find.text('Research Colloquium'), findsOneWidget);
-      expect(find.text('AI & Computing Symposium'), findsOneWidget);
-      expect(find.text('January 2027'), findsOneWidget);
-      expect(find.text('2nd semester'), findsOneWidget);
-
-      // Sports category has multiple dummy events.
-      await tester.ensureVisible(find.text('Sports'));
-      await tester.tap(find.text('Sports'));
-      await tester.pumpAndSettle();
-      expect(find.text('Basketball Finals'), findsOneWidget);
-      expect(find.text("Women's Volleyball Semifinals"), findsOneWidget);
-      expect(find.text('Intramurals Opening Parade'), findsOneWidget);
+      expect(find.text('No active events scheduled yet.'), findsOneWidget);
+      expect(find.text('Foundation Day Opening'), findsNothing);
+      expect(find.text('Career Fair 2026'), findsNothing);
+      expect(find.text('Basketball Finals'), findsNothing);
     },
   );
 
   testWidgets(
-    'Events screen keeps single live event and supplements with dummy schedule',
+    'Events screen loads pre-existing reminders and persists reminder toggles',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      final api = _FakeEventsApi()..eventReminders.add(4);
       await tester.pumpWidget(
         MaterialApp(
           home: DashboardScreen(
             student: student,
-            api: _SingleLiveEventApi(),
+            api: api,
             now: DateTime(2026, 12, 12, 8, 5),
             initialTab: 1,
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
 
-      // Live Supabase event stays visible alongside supplemented dummy events.
-      expect(find.text('Nutrition Month'), findsOneWidget);
-      expect(find.text('Career Fair 2026'), findsOneWidget);
+      // Pre-existing reminder loaded from API is active on initial render.
+      expect(
+        find.bySemanticsLabel('Remove reminder for Research Colloquium'),
+        findsOneWidget,
+      );
 
-      await tester.ensureVisible(find.text('Sports'));
-      await tester.tap(find.text('Sports'));
+      // Toggling reminder adds it to FakePortalApi.eventReminders.
+      await tester.tap(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Basketball Finals'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+      expect(api.eventReminders, containsAll([3, 4]));
+
+      // Toggling again removes it from FakePortalApi.eventReminders.
+      await tester.tap(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+      expect(api.eventReminders, isNot(contains(3)));
     },
   );
+
+  testWidgets(
+    'In-flight getEventReminders read resolving after toggle does not overwrite reminder',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final completer = Completer<Set<int>>();
+      final api = _ControlledRemindersEventsApi(completer.future);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // User toggles reminder while initial getEventReminders read is still in flight.
+      await tester.tap(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+      expect(api.eventReminders, contains(3));
+
+      // Older server snapshot resolves afterwards without event 3.
+      completer.complete(const <int>{});
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('A failed reminder rolls back independently of another event', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final api = _StaleWriteEventsApi(reminderSaveFuture: pending.future);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          student: student,
+          api: api,
+          now: DateTime(2026, 12, 12, 8, 5),
+          initialTab: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    EventsView events() => tester.widget<EventsView>(find.byType(EventsView));
+    events().onToggleReminder(3);
+    events().onToggleReminder(4);
+    await tester.pumpAndSettle();
+    expect(events().remindedEventIds, unorderedEquals([3, 4]));
+    pending.completeError(Exception('write failed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(events().remindedEventIds, unorderedEquals([4]));
+    expect(api.eventReminders, unorderedEquals([4]));
+  });
+
+  testWidgets(
+    'Stale failing setEventReminder does not roll back newer reloaded reminder state',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final saveCompleter = Completer<void>();
+      final api = _StaleWriteEventsApi(
+        reminderSaveFuture: saveCompleter.future,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.bySemanticsLabel('Set reminder for Basketball Finals'),
+      );
+      await tester.pump();
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+
+      // Newer reload supersedes the in-flight reminder write and confirms event 3 is reminded.
+      api.eventReminders.add(3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      // Now the superseded write fails; it must not roll back the newer confirmed state.
+      saveCompleter.completeError(Exception('stale write failed'));
+      await tester.pumpAndSettle();
+      if (find.text('OK').evaluate().isNotEmpty) {
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.bySemanticsLabel('Remove reminder for Basketball Finals'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Stale failing setEventRegistration does not roll back newer reloaded registration state',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final saveCompleter = Completer<void>();
+      final api = _StaleWriteEventsApi(
+        registrationSaveFuture: saveCompleter.future,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 8, 5),
+            initialTab: 1,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Basketball Finals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('event-detail-register-button')));
+      await tester.pump();
+      expect(find.text('Registered'), findsOneWidget);
+
+      // Return to Events tab so the detail dialog doesn't obscure the check.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      // Newer reload supersedes the in-flight registration write and confirms event 3 is registered.
+      api.eventRegistrations.add(3);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      saveCompleter.completeError(Exception('stale registration write failed'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Basketball Finals'));
+      await tester.pumpAndSettle();
+      expect(find.text('Registered'), findsOneWidget);
+    },
+  );
+
+  test('isEventCheckedIn ignores dummy is_checked_in flag and relies on attendanceHistory', () {
+    const event = <String, dynamic>{
+      'id': 99,
+      'title': 'Sample Event',
+      'is_checked_in': true,
+    };
+    expect(isEventCheckedIn(event, const []), isFalse);
+    expect(
+      isEventCheckedIn(event, const [
+        {'event_id': 99, 'status': 'absent'},
+      ]),
+      isFalse,
+    );
+    expect(
+      isEventCheckedIn(event, const [
+        {'event_id': 99, 'status': 'present'},
+      ]),
+      isTrue,
+    );
+    expect(
+      isEventCheckedIn(event, const [
+        {'event_title': ' sample event ', 'status': 'late'},
+      ]),
+      isTrue,
+    );
+  });
 }
 
 class _EmptyEventsApi extends _FakeEventsApi {
@@ -335,17 +521,52 @@ class _EmptyEventsApi extends _FakeEventsApi {
   ) async => const [];
 }
 
-class _SingleLiveEventApi extends _FakeEventsApi {
+class _ControlledRemindersEventsApi extends _FakeEventsApi {
+  _ControlledRemindersEventsApi(this._remindersFuture);
+
+  final Future<Set<int>> _remindersFuture;
+
   @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => [
-    {
-      'id': 101,
-      'title': 'Nutrition Month',
-      'event_type': 'Institutional',
-      'points': 1,
-      'event_date': '2026-12-12T08:00:00',
-      'location': 'SMCT Gymnasium',
-      'is_active': true,
-    },
-  ];
+  Future<Set<int>> getEventReminders(int studentId) => _remindersFuture;
+}
+
+class _StaleWriteEventsApi extends _FakeEventsApi {
+  _StaleWriteEventsApi({this.reminderSaveFuture, this.registrationSaveFuture});
+
+  final Future<void>? reminderSaveFuture;
+  final Future<void>? registrationSaveFuture;
+
+  @override
+  Future<void> setEventReminder({
+    required int studentId,
+    required int eventId,
+    required bool reminded,
+  }) async {
+    final future = reminderSaveFuture;
+    if (future != null && eventId == 3) {
+      await future;
+    }
+    await super.setEventReminder(
+      studentId: studentId,
+      eventId: eventId,
+      reminded: reminded,
+    );
+  }
+
+  @override
+  Future<void> setEventRegistration({
+    required int studentId,
+    required int eventId,
+    required bool registered,
+  }) async {
+    final future = registrationSaveFuture;
+    if (future != null) {
+      await future;
+    }
+    await super.setEventRegistration(
+      studentId: studentId,
+      eventId: eventId,
+      registered: registered,
+    );
+  }
 }

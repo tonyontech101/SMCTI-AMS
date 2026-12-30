@@ -78,10 +78,14 @@ List<AlertEntry> buildAlertEntries({
     final isRecent =
         !a.publishedAt.isBefore(todayStart) &&
         now.difference(a.publishedAt).inMinutes.abs() <= 60;
+    final rawId = a.id?.trim();
+    final key = (rawId != null && rawId.isNotEmpty)
+        ? 'ann:$rawId'
+        : 'ann:${a.publishedAt.millisecondsSinceEpoch}:${a.title}:$i';
 
     entries.add(
       AlertEntry(
-        id: 'ann:${a.publishedAt.millisecondsSinceEpoch}:${a.title}:$i',
+        id: key,
         category: category,
         iconKind: iconKind,
         title: a.title,
@@ -107,10 +111,14 @@ List<AlertEntry> buildAlertEntries({
     final isAbsent = status == 'absent';
     final isRecent =
         !ts.isBefore(todayStart) && now.difference(ts).inMinutes.abs() <= 60;
+    final rawEventId = item['event_id']?.toString().trim();
+    final key = (rawEventId != null && rawEventId.isNotEmpty)
+        ? 'att:$rawEventId:${ts.millisecondsSinceEpoch}'
+        : 'att:${ts.millisecondsSinceEpoch}:$eventTitle:$i';
 
     entries.add(
       AlertEntry(
-        id: 'att:${ts.millisecondsSinceEpoch}:$eventTitle:$i',
+        id: key,
         category: AlertFilter.attendance,
         iconKind: isAbsent ? AlertIconKind.tapout : AlertIconKind.checkIn,
         title: isAbsent ? 'Missed check-in' : "You're checked in",
@@ -125,57 +133,6 @@ List<AlertEntry> buildAlertEntries({
 
   entries.sort((a, b) => b.timestamp.compareTo(a.timestamp));
   return entries;
-}
-
-/// Static dummy alerts displayed when no live organizer announcements exist yet.
-List<AlertEntry> buildDummyAlertEntries(DateTime now) {
-  final today = DateTime(now.year, now.month, now.day);
-  final yesterday = today.subtract(const Duration(days: 1));
-  return [
-    AlertEntry(
-      id: 'dummy:career-fair-moved',
-      category: AlertFilter.memos,
-      iconKind: AlertIconKind.memo,
-      sender: 'Student Affairs',
-      title: 'Career Fair moved to Tuesday, 15 December',
-      body: '9:00 AM at the Covered Court',
-      timestamp: DateTime(today.year, today.month, today.day, 8, 2),
-      defaultUnread: true,
-    ),
-    AlertEntry(
-      id: 'dummy:foundation-day-checkin',
-      category: AlertFilter.attendance,
-      iconKind: AlertIconKind.checkIn,
-      title: "You're checked in",
-      body: 'Foundation Day. Tap out from 11:30 AM at Gate 2.',
-      timestamp: DateTime(today.year, today.month, today.day, 7, 42),
-      defaultUnread: true,
-    ),
-    AlertEntry(
-      id: 'dummy:foundation-day-reminder',
-      category: AlertFilter.reminders,
-      iconKind: AlertIconKind.reminder,
-      title: 'Foundation Day in 1 hour',
-      body: 'SMCT Gymnasium, Gate 2',
-      timestamp: DateTime(today.year, today.month, today.day, 6, 30),
-      defaultUnread: false,
-    ),
-    AlertEntry(
-      id: 'dummy:research-colloquium-added',
-      category: AlertFilter.memos,
-      iconKind: AlertIconKind.flask,
-      title: 'Research Colloquium added',
-      body: 'Thu 17 Dec, 1:00 PM, AVR Hall',
-      timestamp: DateTime(
-        yesterday.year,
-        yesterday.month,
-        yesterday.day,
-        16,
-        15,
-      ),
-      defaultUnread: false,
-    ),
-  ];
 }
 
 class AlertsView extends StatefulWidget {

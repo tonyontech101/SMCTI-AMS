@@ -1,51 +1,34 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
+import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
 import 'package:smcti_event_app/frontend/screens/login/login_screen.dart';
 
-class _FakePortalApi implements StudentPortalApi {
+import 'helpers/fake_portal_api.dart';
+
+class _FakePortalApi extends FakePortalApi {
   String? lastStudentNo;
   String? lastPassword;
+  bool? lastKeepSignedIn;
   Student? nextStudent;
   Object? nextError;
 
   @override
   Future<Student?> loginWithStudentId({
     required String studentNo,
-    required String lastNamePassword,
+    required String password,
+    bool keepSignedIn = true,
   }) async {
     lastStudentNo = studentNo;
-    lastPassword = lastNamePassword;
+    lastPassword = password;
+    lastKeepSignedIn = keepSignedIn;
     if (nextError != null) throw nextError!;
     return nextStudent;
   }
-
-  @override
-  Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {};
-
-  @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => [];
-
-  @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => [];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      [];
-
-  @override
-  Future<void> submitFeedback({
-    required int eventId,
-    required int studentId,
-    required String type,
-    required String message,
-    int? rating,
-  }) async {}
 }
 
 void main() {
@@ -83,7 +66,7 @@ void main() {
   }
 
   testWidgets(
-    'LoginScreen validates, toggles password visibility and switch, and normalizes credentials',
+    'LoginScreen validates, preserves password case, forwards keepSignedIn, and signs in',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -93,10 +76,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final passwordField = find.byKey(const Key('password-field'));
-      expect(
-        tester.widget<CupertinoTextField>(passwordField).obscureText,
-        isTrue,
-      );
+      final passwordWidget = tester.widget<CupertinoTextField>(passwordField);
+      expect(passwordWidget.obscureText, isTrue);
+      expect(passwordWidget.textCapitalization, TextCapitalization.none);
+
       await tester.tap(find.byKey(const Key('toggle-password-visibility')));
       await tester.pumpAndSettle();
       expect(
@@ -114,17 +97,30 @@ void main() {
         find.byKey(const Key('school-id-field')),
         ' 2023-01542 ',
       );
-      await tester.enterText(passwordField, ' dela cruz ');
+      await tester.enterText(passwordField, ' Alex@2026 ');
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
       expect(api.lastStudentNo, '2023-01542');
-      expect(api.lastPassword, 'DELA CRUZ');
+      expect(api.lastPassword, 'Alex@2026');
+      expect(api.lastKeepSignedIn, isFalse);
+      expect(
+        tester.widget<CupertinoTextField>(passwordField).controller?.text,
+        ' Alex@2026 ',
+      );
       expect(find.text('School ID not found.'), findsOneWidget);
 
       await tester.tap(find.text('Forgot password?'));
       await tester.pumpAndSettle();
       expect(find.text('Password help'), findsOneWidget);
+      expect(find.textContaining('capital letters'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Need help? Contact campus ICT'));
+      await tester.pumpAndSettle();
+      expect(find.text('Campus ICT Support'), findsOneWidget);
+      expect(find.textContaining('capital letters'), findsNothing);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
@@ -133,6 +129,74 @@ void main() {
       expect(find.byType(CupertinoAlertDialog), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
+
+      api.nextError = StateError('internal stack trace / SQL details');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+
+      api.nextError = Exception('PostgrestException: relation does not exist');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+
+      api.nextError = Exception('Invalid School ID or password.');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invalid School ID or password.'), findsOneWidget);
+
+      api.nextError = PlatformException(
+        code: 'io',
+        message: 'SharedPreferences write failed',
+      );
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SharedPreferences'), findsNothing);
+
+      api.nextError = const FormatException('Unexpected character');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Unexpected character'), findsNothing);
+
+      api.nextError = TimeoutException('socket timed out');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unable to sign in right now. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('socket timed out'), findsNothing);
+
+      api.nextError = null;
+      api.nextStudent = const Student(
+        id: 1,
+        studentNo: '2023-01542',
+        fullName: 'Dela Cruz, Juan',
+        programCode: 'BSCS',
+      );
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardScreen), findsOneWidget);
+      expect(find.text('Hi, Juan'), findsOneWidget);
+      expect(
+        tester.widget<DashboardScreen>(find.byType(DashboardScreen)).api,
+        same(api),
+      );
     },
   );
 }

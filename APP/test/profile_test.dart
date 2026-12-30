@@ -2,18 +2,14 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smcti_event_app/backend/models/announcement.dart';
 import 'package:smcti_event_app/backend/models/student.dart';
-import 'package:smcti_event_app/backend/services/student_portal_api.dart';
 import 'package:smcti_event_app/frontend/screens/dashboard/dashboard_screen.dart';
 import 'package:smcti_event_app/frontend/screens/login/login_screen.dart';
 
-class _FakeProfileApi implements StudentPortalApi {
-  @override
-  Future<Student?> loginWithStudentId({
-    required String studentNo,
-    required String lastNamePassword,
-  }) async => null;
+import 'helpers/fake_portal_api.dart';
+
+class _FakeProfileApi extends FakePortalApi {
+  final List<Map<String, dynamic>> submittedFeedback = [];
 
   @override
   Future<Map<String, dynamic>> getStudentTotals(int studentId) async => {
@@ -22,16 +18,9 @@ class _FakeProfileApi implements StudentPortalApi {
   };
 
   @override
-  Future<List<Map<String, dynamic>>> getAttendanceHistory(
-    int studentId,
-  ) async => const [];
-
-  @override
-  Future<List<Map<String, dynamic>>> getActiveEvents() async => const [];
-
-  @override
-  Future<List<Announcement>> getAnnouncements({String? programCode}) async =>
-      const [];
+  Future<List<Map<String, dynamic>>> getActiveEvents() async => [
+    {'id': 42, 'title': 'Campus Tech Summit'},
+  ];
 
   @override
   Future<void> submitFeedback({
@@ -40,7 +29,15 @@ class _FakeProfileApi implements StudentPortalApi {
     required String type,
     required String message,
     int? rating,
-  }) async {}
+  }) async {
+    submittedFeedback.add({
+      'event_id': eventId,
+      'student_id': studentId,
+      'type': type,
+      'message': message,
+      'rating': rating,
+    });
+  }
 }
 
 void main() {
@@ -201,6 +198,58 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Help and ICT support opens FeedbackScreen wired to injected API and submits feedback',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final api = _FakeProfileApi();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            student: student,
+            api: api,
+            now: DateTime(2026, 12, 12, 12, 10),
+            initialTab: 3,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('profile-help-support-row')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send feedback or report an issue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Feedback / Report'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Campus Tech Summit').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextField),
+        'Great check-in experience!',
+      );
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+
+      expect(api.submittedFeedback, [
+        {
+          'event_id': 42,
+          'student_id': 1,
+          'type': 'feedback',
+          'message': 'Great check-in experience!',
+          'rating': 5,
+        },
+      ]);
+      expect(find.text('Feedback submitted.'), findsOneWidget);
     },
   );
 }
