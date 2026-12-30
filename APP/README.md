@@ -33,12 +33,20 @@ The app maps School IDs to `<lowercased-id>@student.smcti.local` for Supabase Au
 
 ## Run on a phone or emulator
 
+Always launch with `--dart-define-from-file=.env` (or use the **SMCTI APP (with local .env)** launch configuration in VS Code). Running plain `flutter run` omits the build-time Supabase settings and triggers the missing-configuration warning screen.
+
 ```powershell
 Copy-Item .env.example .env
 # Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the JSON file .env
 flutter pub get
 flutter devices
 flutter run --dart-define-from-file=.env
+```
+
+When building an APK, pass the same flag:
+
+```powershell
+flutter build apk --debug --dart-define-from-file=.env
 ```
 
 Git ignores `.env`; it is not committed. Build-time values are still inside the app binary and can be extracted. A publishable/anon key is designed to be public. Protect data using Supabase Auth and row-level security; never put a service role key in Flutter or device firmware.

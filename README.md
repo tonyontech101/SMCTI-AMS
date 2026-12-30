@@ -2,8 +2,9 @@
 
 The repository has two top-level project folders:
 
-- `APP/` — Flutter student app and ESP32 RFID scanner firmware.
-- `WEB/backend/` — Supabase schema, Edge Function, and API documentation. `WEB/admin/` is the Next.js (React + TypeScript) admin console (intro and sign-in screen so far).
+- `APP/` — Flutter student portal app (Home, Events, Alerts, Profile, Student Information, Activity Card) and ESP32 RFID scanner firmware.
+- `WEB/backend/` — Supabase schema, migrations, Edge Function, and API documentation.
+- `WEB/admin/` — Next.js (React + TypeScript) admin console.
 
 ## Windows setup
 
@@ -19,6 +20,8 @@ Use `.\setup.ps1 All` with all three toolchains installed. If PowerShell blocks 
 
 ## Run the Flutter app
 
+Always launch the app with `--dart-define-from-file=.env` (or select **SMCTI APP (with local .env)** in VS Code and press **F5**). Running plain `flutter run` omits the build-time Supabase values and opens the missing-configuration warning screen.
+
 ```powershell
 cd APP
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -28,7 +31,13 @@ flutter devices
 flutter run --dart-define-from-file=.env
 ```
 
-Get the project URL and public publishable or anon key from your Supabase project dashboard. Fill in both JSON strings in `APP/.env` and save before launching. Flutter embeds these values in the compiled app. Keep server keys private. Run `flutter doctor` to check your Android setup.
+For APK builds, pass the same flag:
+
+```powershell
+flutter build apk --debug --dart-define-from-file=.env
+```
+
+Get the project URL and public publishable or anon key from your Supabase project dashboard. Fill in both JSON strings in `APP/.env` and save before launching. Flutter embeds these values in the compiled app. Keep server keys private. Run `flutter doctor` to check your Android setup, and see [`APP/README.md`](APP/README.md) for Supabase Auth migrations and demo student accounts.
 
 ## Run the RFID simulation
 
